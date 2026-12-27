@@ -67,6 +67,16 @@ test_that("enw_simulate() errors when simulated counts are NaN", {
   )
 })
 
+test_that("enw_simulate() only sets threads if the model uses them", {
+  pobs <- enw_example("preprocessed")
+  threaded <- stub_model(threads = TRUE)
+  suppressMessages(enw_simulate(pobs, growth_rate = 0, model = threaded))
+  expect_identical(threaded$calls$args$threads_per_chain, 1L)
+  unthreaded <- stub_model(threads = FALSE)
+  suppressMessages(enw_simulate(pobs, growth_rate = 0, model = unthreaded))
+  expect_null(unthreaded$calls$args$threads_per_chain)
+})
+
 test_that("enw_simulate() forward-generates from fixed parameters", {
   skip_on_cran()
   skip_on_local()
@@ -184,4 +194,102 @@ test_that("the growth rate override exactly replaces the modelled r", {
 
   r_mean <- sims$fit[[1]]$summary("r")$mean
   expect_equal(r_mean, true_r, tolerance = 1e-6)
+})
+
+test_that("enw_simulate() treats a zero scale as no variation (#941)", {
+  skip_on_cran()
+  skip_on_local()
+
+  pobs <- enw_example("preprocessed")
+  reference <- enw_reference(~ 1 + rw(week), data = pobs)
+  n_weeks <- reference$data$refp_arima_T
+  sims <- suppressMessages(enw_simulate(
+    pobs,
+    growth_rate = 0,
+    parameters = list(
+      refp_mean_int = 1.5, refp_sd_int = 0.5,
+      refp_arima_z = matrix(rep(1, n_weeks), n_weeks, 1),
+      refp_arima_sigma = array(0.1), refp_arima_sd_sigma = array(0)
+    ),
+    reference = reference,
+    expectation = enw_expectation(r = ~1, data = pobs),
+    model = model
+  ))
+  refp_sd <- as.numeric(sims$fit[[1]]$draws("refp_sd"))
+  expect_equal(refp_sd, rep(0.5, length(refp_sd)), tolerance = 1e-6)
+  refp_mean <- as.numeric(sims$fit[[1]]$draws("refp_mean"))
+  expect_gt(diff(range(refp_mean)), 0.1)
+})
+
+test_that("enw_simulate() takes intercepts on their original scale", {
+  skip_on_cran()
+  skip_on_local()
+
+  pobs <- enw_example("preprocessed")
+  reference <- enw_reference(
+    ~ 1 + week, non_parametric = ~ 1 + delay, data = pobs
+  )
+  missing_model <- enw_missing(~ 1 + week, data = pobs)
+  sims <- suppressWarnings(suppressMessages(enw_simulate(
+    pobs,
+    growth_rate = 0,
+    parameters = list(
+      refp_mean_int = 1.5, refp_sd_int = 0.5,
+      refp_mean_beta = array(0.05), refp_sd_beta = array(0),
+      refnp_int = -0.5, refnp_beta = array(0.01),
+      miss_int = -2, miss_beta = array(0.1)
+    ),
+    reference = reference,
+    missing = missing_model,
+    expectation = enw_expectation(r = ~1, data = pobs),
+    model = model
+  )))
+  get <- function(x) as.numeric(sims$fit[[1]]$draws(x))
+  expect_equal(get("refp_mean_int"), 1.5, tolerance = 1e-6)
+  expect_equal(get("refnp_int"), -0.5, tolerance = 1e-6)
+  expect_equal(get("miss_int"), -2, tolerance = 1e-6)
+  expect_equal(
+    get("refp_mean"), 1.5 + 0.05 * reference$data$refp_fdesign[, 1],
+    tolerance = 1e-6, ignore_attr = TRUE
+  )
+  expect_equal(
+    get("refnp_lh"), -0.5 + 0.01 * reference$data$refnp_fdesign[, 1],
+    tolerance = 1e-6, ignore_attr = TRUE
+  )
+  expect_equal(
+    get("miss_ref_lprop"),
+    plogis(-2 + 0.1 * missing_model$data$miss_fdesign[, 1], log.p = TRUE),
+    tolerance = 1e-6, ignore_attr = TRUE
+  )
+})
+
+test_that("enw_simulate() starts a random walk from the intercept", {
+  skip_on_cran()
+  skip_on_local()
+
+  pobs <- enw_example("preprocessed")
+  reference <- enw_reference(~ 1 + rw(week), data = pobs)
+  n_weeks <- reference$data$refp_arima_T
+  z <- seq(-1, 1, length.out = n_weeks)
+  sims <- suppressMessages(enw_simulate(
+    pobs,
+    growth_rate = 0,
+    parameters = list(
+      refp_mean_int = 1.5, refp_sd_int = 0.5,
+      refp_arima_z = matrix(z, n_weeks, 1),
+      refp_arima_sigma = array(0.1), refp_arima_sd_sigma = array(0.05)
+    ),
+    reference = reference,
+    expectation = enw_expectation(r = ~1, data = pobs),
+    model = model
+  ))
+  expect_equal(
+    as.numeric(sims$fit[[1]]$draws("refp_mean_int")), 1.5,
+    tolerance = 1e-6
+  )
+  expect_equal(
+    as.numeric(sims$fit[[1]]$draws("refp_mean")),
+    (1.5 + 0.1 * cumsum(z))[reference$data$refp_arima_flat_idx],
+    tolerance = 1e-6
+  )
 })
