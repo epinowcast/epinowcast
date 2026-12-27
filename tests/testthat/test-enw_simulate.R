@@ -1,3 +1,9 @@
+# Compiled here and not in setup.R, as other test files rebuild the model with
+# different options
+if (not_on_cran() && on_ci()) {
+  model <- enw_model()
+}
+
 test_that("enw_simulate() validates the growth rate length", {
   pobs <- enw_example("preprocessed")
   expect_error(
