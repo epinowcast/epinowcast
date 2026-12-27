@@ -149,7 +149,8 @@ enw_simulate <- function(data, growth_rate,
   gq <- model$sample(
     data = data_list, fixed_param = TRUE, chains = 1,
     iter_sampling = as.integer(draws), iter_warmup = 0, seed = seed,
-    threads_per_chain = 1, init = function() init_values, ...
+    threads_per_chain = if (.model_uses_threads(model)) 1L,
+    init = function() init_values, ...
   )
 
   .check_simulation(gq)
@@ -157,6 +158,20 @@ enw_simulate <- function(data, growth_rate,
   out <- data.table::copy(prepared)
   out$fit <- list(gq)
   out[]
+}
+
+#' Check if a model was compiled with threading
+#'
+#' `cmdstanr` needs `threads_per_chain` for a model compiled with threading and
+#' warns if it is set for one that was not.
+#'
+#' @param model A compiled model, as returned by [enw_model()].
+#'
+#' @return Logical, `TRUE` if the model was compiled with threading.
+#'
+#' @keywords internal
+.model_uses_threads <- function(model) {
+  isTRUE(as.logical(model$cpp_options()[["stan_threads"]]))
 }
 
 #' Check that a simulation ran and produced valid counts
