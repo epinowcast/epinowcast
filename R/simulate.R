@@ -39,7 +39,8 @@
 #' model parameter (for example `list(refp_mean_int = 1.5, sqrt_phi = 0.5)`).
 #' These are merged over the model's prior-based initialisation (as used by
 #' [epinowcast()]), so any parameter not supplied is initialised from its prior
-#' rather than from `cmdstanr`'s default.
+#' rather than from `cmdstanr`'s default. A scale (for example
+#' `refp_arima_sigma`) can be set to 0 to switch its variation off.
 #'
 #' @param draws Integer number of independent synthetic replicates to draw from
 #' the observation model given the fixed parameters. Default: 1. Values greater
@@ -141,6 +142,7 @@ enw_simulate <- function(data, growth_rate,
   # the fixed intercept) the two scales coincide, so this fixes the intended
   # value exactly.
   init_values <- .map_centred_intercepts(init_values)
+  init_values <- .offset_zero_scales(init_values)
 
   # Fixed-parameter generation: parameters are taken from `parameters` where
   # supplied and from the prior-based initialisation otherwise. Each iteration
@@ -158,6 +160,31 @@ enw_simulate <- function(data, growth_rate,
   out <- data.table::copy(prepared)
   out$fit <- list(gq)
   out[]
+}
+
+#' Move zero scales off their lower bound
+#'
+#' The scales of random effects, ARIMA terms and Gaussian processes have a
+#' lower bound of zero. Stan cannot start from a value on a bound, so a scale
+#' of zero is replaced with one that is too small to have an effect.
+#'
+#' @param init A named list of init values.
+#'
+#' @return The init list with zeros in scale parameters replaced by
+#' `.Machine$double.eps`.
+#'
+#' @keywords internal
+.offset_zero_scales <- function(init) {
+  scales <- grep(
+    "_(beta_sd|arima_sigma|arima_sd_sigma|gp_alpha|gp_sd_alpha)$",
+    names(init),
+    value = TRUE
+  )
+  init[scales] <- purrr::map(init[scales], function(scale) {
+    scale[scale == 0] <- .Machine$double.eps
+    scale
+  })
+  init
 }
 
 #' Check if a model was compiled with threading
