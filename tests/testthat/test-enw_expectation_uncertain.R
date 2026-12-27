@@ -41,6 +41,8 @@ expected_obs <- function(expectation, pobs, init = NULL, pars = list()) {
   ))
   if (is.null(init)) {
     init <- captured$init[[1]]()
+    # The model samples the centred intercept, which has no initial value
+    init$expr_r_int_c <- array(0.02)
   }
   init <- utils::modifyList(init, pars)
   fit <- suppressMessages(compiled$sample(
