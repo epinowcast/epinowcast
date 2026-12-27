@@ -15,6 +15,58 @@ test_that("enw_simulate() validates the growth rate length", {
   )
 })
 
+# A stand-in for a compiled model that records the arguments it is sampled
+# with and returns a run with the given return code and draws
+stub_model <- function(return_code = 0L, pp_obs = c(1, 2), threads = FALSE) {
+  calls <- new.env()
+  list(
+    calls = calls,
+    cpp_options = function() list(stan_threads = threads),
+    sample = function(...) {
+      calls$args <- list(...)
+      list(
+        return_codes = function() return_code,
+        metadata = function() list(stan_variables = "pp_obs"),
+        draws = function(variables, format) {
+          posterior::draws_matrix(`pp_obs[1]` = pp_obs)
+        }
+      )
+    }
+  )
+}
+
+test_that("enw_simulate() errors when the run fails", {
+  pobs <- enw_example("preprocessed")
+  expect_error(
+    suppressMessages(enw_simulate(
+      pobs, growth_rate = 0, model = stub_model(return_code = 1L)
+    )),
+    "simulation failed"
+  )
+  expect_error(
+    suppressMessages(enw_simulate(
+      pobs, growth_rate = 0, model = stub_model(return_code = NA_integer_)
+    )),
+    "simulation failed"
+  )
+})
+
+test_that("enw_simulate() errors when simulated counts are NaN", {
+  pobs <- enw_example("preprocessed")
+  expect_error(
+    suppressMessages(enw_simulate(
+      pobs, growth_rate = 0, model = stub_model(pp_obs = c(1, NaN))
+    )),
+    "missing or NaN"
+  )
+  expect_s3_class(
+    suppressMessages(enw_simulate(
+      pobs, growth_rate = 0, model = stub_model()
+    )),
+    "epinowcast"
+  )
+})
+
 test_that("enw_simulate() forward-generates from fixed parameters", {
   skip_on_cran()
   skip_on_local()
