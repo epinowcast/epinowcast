@@ -698,12 +698,9 @@ enw_stan_to_r <- function(
     model = function_file,
     include = include,
     verbose = verbose,
-    compile_standalone = TRUE,
     ...
   )
-  if (isTRUE(global)) {
-    mod$expose_functions(global = TRUE)
-  }
+  mod$expose_functions(global = isTRUE(global))
   mod
 }
 

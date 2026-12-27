@@ -1,3 +1,9 @@
+# epinowcast 0.8.0.1000
+
+## Package
+
+- `enw_stan_to_r()` now works with `cmdstanr` 1.0.0, which dropped the `compile_standalone` argument it relied on.
+
 # epinowcast 0.8.0
 
 This is the first release of `epinowcast` to CRAN.
