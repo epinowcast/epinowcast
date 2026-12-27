@@ -110,3 +110,35 @@ test_that(
     expect_error(discretised_pcens_logit_hazard(1, 0.5, 10, 4, 1))
   }
 )
+
+test_that(
+  "delay_log_pmf() matches discretising the same distribution in R",
+  {
+    delays <- list(
+      list(
+        dist = 1L, par = c(0.3, 0),
+        spec = distspec::Exponential(rate = 0.3, max = 12)
+      ),
+      list(
+        dist = 2L, par = c(1.6, 0.4),
+        spec = distspec::LogNormal(meanlog = 1.6, sdlog = 0.4, max = 12)
+      ),
+      list(
+        dist = 3L, par = c(3, 0.8),
+        spec = distspec::Gamma(shape = 3, rate = 0.8, max = 12)
+      )
+    )
+    for (delay in delays) {
+      expect_equal(
+        exp(delay_log_pmf(delay$par[1], delay$par[2], 12L, delay$dist, 0L)),
+        .enw_as_pmf(delay$spec),
+        tolerance = 1e-6
+      )
+      expect_equal(
+        exp(delay_log_pmf(delay$par[1], delay$par[2], 11L, delay$dist, 1L)),
+        .enw_as_pmf(delay$spec, drop_zero = TRUE),
+        tolerance = 1e-6
+      )
+    }
+  }
+)
