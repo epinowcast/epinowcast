@@ -293,3 +293,58 @@ test_that("enw_simulate() starts a random walk from the intercept", {
     tolerance = 1e-6
   )
 })
+
+test_that("enw_simulate() works for weekly data and short delays", {
+  skip_on_cran()
+  skip_on_local()
+
+  start <- as.IDate("2024-01-01")
+  make_pobs <- function(n, max_delay, timestep) {
+    step <- get_internal_timestep(timestep)
+    obs <- data.table::CJ(
+      reference_date = start + step * seq(0, n - 1),
+      delay = seq(0, max_delay - 1)
+    )
+    obs[, report_date := reference_date + step * delay][, delay := NULL]
+    obs <- obs[report_date <= start + step * (n - 1)][, confirm := 0L]
+    suppressWarnings(
+      enw_preprocess_data(obs, max_delay = max_delay, timestep = timestep)
+    )
+  }
+  # A generation time and latent delay longer than one week (#938)
+  weekly <- make_pobs(20, 6, "week")
+  sims <- suppressMessages(enw_simulate(
+    weekly,
+    growth_rate = 0,
+    parameters = list(refp_mean_int = 0, refp_sd_int = 0.5),
+    expectation = enw_expectation(
+      r = ~1, generation_time = c(0.2, 0.5, 0.3),
+      latent_reporting_delay = c(0.6, 0.4), data = weekly
+    ),
+    model = model
+  ))
+  expect_length(sims$fit[[1]]$draws("exp_lobs"), 20)
+
+  # Delays much shorter than the maximum delay (#939)
+  daily <- make_pobs(80, 56, "day")
+  delays <- list(
+    exponential = list(refp_mean_int = 0),
+    lognormal = list(refp_mean_int = log(2), refp_sd_int = 0.3),
+    gamma = list(refp_mean_int = log(1.5), refp_sd_int = 1)
+  )
+  for (dist in names(delays)) {
+    for (report in list(~1, ~ (1 | day_of_week))) {
+      sims <- suppressMessages(enw_simulate(
+        daily,
+        growth_rate = 0,
+        parameters = c(
+          delays[[dist]], list(expr_lelatent_int = matrix(log(100)))
+        ),
+        reference = enw_reference(~1, distribution = dist, data = daily),
+        report = enw_report(report, data = daily),
+        model = model
+      ))
+      expect_gt(sum(sims$fit[[1]]$draws("pp_obs")), 1000)
+    }
+  }
+})
