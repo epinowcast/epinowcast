@@ -21,7 +21,7 @@
 #'
 #' The growth rate is handled separately from `parameters` because it is a
 #' transformed quantity rather than a sampled parameter, so it is injected via
-#' the same model data hook used by [enw_forecast()].
+#' a model data hook.
 #'
 #' The modules supplied (`reference`, `report`, `expectation`, `obs`, ...) must
 #' be fully specified and define the structure of the simulation, exactly as
@@ -54,8 +54,6 @@
 #' @return An object of class `epinowcast` containing the simulated generated
 #' quantities, compatible with [summary.epinowcast()] and [plot.epinowcast()].
 #'
-#' @seealso [enw_forecast()] which re-drives a fitted model under new
-#' component overrides.
 #' @family simulate
 #' @family modeltools
 #' @export
@@ -186,6 +184,30 @@ enw_simulate <- function(data, growth_rate,
     }
   }
   init
+}
+
+#' Recycle and length-check a supplied growth rate
+#'
+#' A single value is recycled to `expr_len`, and any other length that does not
+#' match `expr_len` is an error.
+#'
+#' @param growth_rate A numeric vector of log growth rates.
+#' @param expr_len Expected number of growth rate values (`expr_t * g`).
+#'
+#' @return A numeric vector of growth rates of length `expr_len`.
+#' @keywords internal
+#' @importFrom cli cli_abort
+.resolve_growth_rate_length <- function(growth_rate, expr_len) {
+  if (length(growth_rate) == 1) {
+    growth_rate <- rep(growth_rate, expr_len)
+  }
+  if (length(growth_rate) != expr_len) {
+    cli::cli_abort(
+      "The growth rate must have length 1 or {expr_len}, not
+      {length(growth_rate)}."
+    )
+  }
+  growth_rate
 }
 
 #' Simulate observations with a missing reference date.

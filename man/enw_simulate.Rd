@@ -102,7 +102,7 @@ synthetic reported and final observations.
 
 The growth rate is handled separately from \code{parameters} because it is a
 transformed quantity rather than a sampled parameter, so it is injected via
-the same model data hook used by \code{\link[=enw_forecast]{enw_forecast()}}.
+a model data hook.
 
 The modules supplied (\code{reference}, \code{report}, \code{expectation}, \code{obs}, ...) must
 be fully specified and define the structure of the simulation, exactly as
@@ -124,14 +124,10 @@ summary(sims)
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=enw_forecast]{enw_forecast()}} which re-drives a fitted model under new
-component overrides.
-
 Tools for data simulation
 \code{\link{enw_simulate_missing_reference}()}
 
 Functions used to help convert models into the format required for stan
-\code{\link{enw_forecast}()},
 \code{\link{enw_formula_as_data_list}()},
 \code{\link{enw_get_cache}()},
 \code{\link{enw_model}()},

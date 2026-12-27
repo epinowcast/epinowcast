@@ -109,8 +109,8 @@ test_that("the growth rate override exactly replaces the modelled r", {
   skip_on_cran()
   skip_on_local()
 
-  # This is the mechanism enw_forecast() relies on: expr_r_override wires
-  # the supplied trajectory directly into the `r` transformed parameter
+  # expr_r_override wires the supplied trajectory directly into the `r`
+  # transformed parameter
   # (inst/stan/epinowcast.stan), bypassing the regression entirely. Since
   # this is a deterministic assignment (no observation-model noise), the
   # fixed-parameter draws must reproduce the supplied trajectory exactly,

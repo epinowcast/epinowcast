@@ -1,0 +1,87 @@
+---
+title: "Simulating data and fitting to it"
+description: "Simulate observations from known parameters, then fit the same model to them."
+author: Epinowcast Team
+output:
+  bookdown::html_vignette2:
+    fig_caption: yes
+    code_folding: show
+pkgdown:
+  as_is: true
+bibliography: ../library.bib
+csl: https://raw.githubusercontent.com/citation-style-language/styles/master/apa-numeric-superscript-brackets.csl
+link-citations: true
+vignette: >
+  %\VignetteIndexEntry{Simulating data and fitting to it}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+
+
+[`enw_simulate()`](../reference/enw_simulate.html) generates synthetic data from known parameters.
+[`epinowcast()`](../reference/epinowcast.html) fits the model to data.
+Both use the same Stan model, so their outputs can be compared directly.
+
+
+``` r
+library(epinowcast)
+library(data.table)
+library(ggplot2)
+
+enw_set_cache(tempdir())
+options(mc.cores = 2)
+```
+
+# Simulate from known parameters
+
+We start from a preprocessed data object that defines the dates, groups, and maximum delay to simulate over.
+We then forward-generate observations from a known, time-varying growth rate and a known reporting delay.
+The growth rate is supplied directly.
+Every other component is fixed through `parameters`, which can set any model parameter.
+We draw many synthetic replicates with `draws` so the observation-model uncertainty around the fixed expectation is retained.
+
+
+``` r
+pobs <- enw_example("preprocessed")
+
+# A known growth rate that rises and then falls
+true_r <- c(rep(0.15, 20), rep(-0.1, 19))
+
+sims <- enw_simulate(
+  pobs,
+  growth_rate = true_r,
+  parameters = list(
+    refp_mean_int = 1.6, refp_sd_int = 0.6, sqrt_phi = 0.4
+  ),
+  reference = enw_reference(~1, data = pobs),
+  expectation = enw_expectation(r = ~ 1 + rw(week), data = pobs),
+  draws = 500
+)
+#> Running MCMC with 1 chain, with 1 thread(s) per chain...
+#> 
+#> Chain 1 Iteration:   1 / 500 [  0%]  (Sampling) 
+#> Chain 1 Iteration: 100 / 500 [ 20%]  (Sampling) 
+#> Chain 1 Iteration: 200 / 500 [ 40%]  (Sampling) 
+#> Chain 1 Iteration: 300 / 500 [ 60%]  (Sampling) 
+#> Chain 1 Iteration: 400 / 500 [ 80%]  (Sampling) 
+#> Chain 1 Iteration: 500 / 500 [100%]  (Sampling) 
+#> Chain 1 finished in 0.2 seconds.
+```
+
+The simulated object carries synthetic observations in the same shape as a real fit, so the standard summaries and plots apply.
+The simulated final counts follow the rise-and-fall we imposed on the growth rate, with a spread from the negative-binomial observation model.
+
+
+``` r
+simulated_nowcast <- summary(sims, type = "nowcast")
+
+ggplot(simulated_nowcast) +
+  aes(x = reference_date, y = mean) +
+  geom_ribbon(aes(ymin = q5, ymax = q95), alpha = 0.2) +
+  geom_line() +
+  labs(x = "Reference date", y = "Simulated final count") +
+  theme_bw()
+```
+
+![Simulated nowcast under the known rise-and-fall growth rate. The line is the mean and the band the 5-95% posterior-predictive interval across replicates.](figures/simulate-and-fit-simulate-plot-1.png)
