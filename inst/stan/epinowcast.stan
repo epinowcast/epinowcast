@@ -362,7 +362,7 @@ transformed data{
   // Type of likelihood aggregation to use
   int ll_aggregation = likelihood_aggregation + model_miss;
   // Construct sparse matrix components
-  #include /chunks/sparse_design.stan
+  #include chunks/sparse_design.stan
 }
 
 parameters {
@@ -713,7 +713,7 @@ transformed parameters{
   } 
   // debug issues in truncated data if/when they appear
   if (debug) {
-#include /chunks/debug.stan
+#include chunks/debug.stan
   }
 } 
   
