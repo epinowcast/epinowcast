@@ -348,3 +348,29 @@ test_that("enw_simulate() works for weekly data and short delays", {
     }
   }
 })
+
+test_that("enw_simulate() final counts do not use the input counts", {
+  skip_on_cran()
+  skip_on_local()
+
+  pobs <- enw_example("preprocessed")
+  sims <- suppressMessages(enw_simulate(
+    pobs,
+    growth_rate = 0,
+    parameters = list(
+      expr_lelatent_int = matrix(log(10)),
+      refp_mean_int = 1.5, refp_sd_int = 0.5
+    ),
+    reference = enw_reference(~1, data = pobs),
+    model = model
+  ))
+  # The first nowcast date has every delay reported, so its final count is the
+  # sum of its simulated reports
+  dates <- pobs$new_confirm[[1]][order(reference_date), reference_date]
+  first <- max(dates) - pobs$max_delay + 1
+  pp_obs <- as.numeric(sims$fit[[1]]$draws("pp_obs"))
+  expect_equal(
+    as.numeric(sims$fit[[1]]$draws("pp_inf_obs[1,1]")),
+    sum(pp_obs[dates == first])
+  )
+})
