@@ -4,6 +4,7 @@
 
 - Added an experimental `stanli` backend, `enw_model(backend = "stanli")`, which fits models without CmdStan or a C++ toolchain.
   It supports NUTS but not Pathfinder.
+- Fixed starting values for module intercepts being ignored, so that these parameters started from random values and not from their priors.
 - `enw_stan_to_r()` now works with `cmdstanr` 1.0.0, which dropped the `compile_standalone` argument it relied on.
 - `enw_pathfinder()` no longer gives a deprecation warning with `cmdstanr` 1.0.0, which renamed `num_threads` to `threads`.
 
