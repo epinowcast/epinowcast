@@ -5,6 +5,12 @@
 - Added `enw_simulate()` to simulate observations from known parameters and a supplied growth rate, using the same Stan model as `epinowcast()`.
   See #829 by @seabbs.
 
+## Bugs
+
+- `enw_expectation()` now counts the seeding period and latent reporting delay in timesteps rather than days.
+  Weekly models with a generation time longer than one week failed before this.
+  See #938 by @seabbs.
+
 ## Documentation
 
 - Added an article on simulating data and fitting to it.
