@@ -1306,7 +1306,9 @@ enw_fit_opts <- function(sampler = epinowcast::enw_sample,
     pp = as.numeric(pp),
     cast = as.numeric(nowcast),
     ologlik = as.numeric(output_loglik),
-    sparse_design = as.integer(sparse_design)
+    sparse_design = as.integer(sparse_design),
+    # Sampled intercepts are on the centred scale unless simulating
+    centred_intercepts = 1L
   )
   out$args <- list(threads_per_chain = threads_per_chain, ...)
   out

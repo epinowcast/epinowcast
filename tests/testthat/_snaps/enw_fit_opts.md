@@ -31,6 +31,9 @@
       $data$sparse_design
       [1] 0
       
+      $data$centred_intercepts
+      [1] 1
+      
       
       $args
       $args$threads_per_chain

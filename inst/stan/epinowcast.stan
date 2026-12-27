@@ -359,6 +359,10 @@ data {
 
   // Switch to use sparse or dense matrices
   int sparse_design;
+
+  // Are the sampled intercepts on the centred scale (1, the default) or the
+  // original scale (0, used by enw_simulate() to fix them)?
+  int<lower=0, upper=1> centred_intercepts;
 }
 
 transformed data{
@@ -539,8 +543,11 @@ transformed parameters{
         expr_gp_type, expr_gp_nu, expr_gp_d, expr_gp_PHI, expr_gp_eta,
         expr_gp_rho, expr_gp_alpha
       );
-      r = r - off.1;                  // centre the design contribution
-      expr_r_int[1] = expr_r_int_c[1] - off.1 - off.2; // recover raw intercept
+      tuple(real, real) int_r = resolve_intercept(
+        expr_r_int_c[1], off, centred_intercepts
+      );
+      r = r + int_r.1;           // centre the design contribution
+      expr_r_int[1] = int_r.2;   // recover raw intercept
     }
   }
   // Population per group (local block: keep it out of the saved output).
@@ -609,8 +616,11 @@ transformed parameters{
         refp_gp_type, refp_gp_nu, refp_gp_d, refp_gp_PHI, refp_gp_eta,
         refp_gp_rho, refp_gp_alpha
       );
-      refp_mean = refp_mean - off.1;
-      refp_mean_int[1] = refp_mean_int_c[1] - off.1 - off.2;
+      tuple(real, real) int_refp = resolve_intercept(
+        refp_mean_int_c[1], off, centred_intercepts
+      );
+      refp_mean = refp_mean + int_refp.1;
+      refp_mean_int[1] = int_refp.2;
     }
     // Default the (unused) sd to 1 for single-parameter distributions such as
     // the exponential (model_refp == 1) so the discretisation functions below
@@ -674,8 +684,11 @@ transformed parameters{
         refnp_gp_type, refnp_gp_nu, refnp_gp_d, refnp_gp_PHI, refnp_gp_eta,
         refnp_gp_rho, refnp_gp_alpha
       );
-      refnp_lh = refnp_lh - off.1;
-      refnp_int[1] = refnp_int_c[1] - off.1 - off.2;
+      tuple(real, real) int_refnp = resolve_intercept(
+        refnp_int_c[1], off, centred_intercepts
+      );
+      refnp_lh = refnp_lh + int_refnp.1;
+      refnp_int[1] = int_refnp.2;
     }
     }
   }
@@ -718,8 +731,11 @@ transformed parameters{
       miss_gp_type, miss_gp_nu, miss_gp_d, miss_gp_PHI, miss_gp_eta,
       miss_gp_rho, miss_gp_alpha
     );
-    miss_int[1] = miss_int_c[1] - off.1 - off.2;
-    miss_ref_lprop = log_inv_logit(miss_lp - off.1);
+    tuple(real, real) int_miss = resolve_intercept(
+      miss_int_c[1], off, centred_intercepts
+    );
+    miss_int[1] = int_miss.2;
+    miss_ref_lprop = log_inv_logit(miss_lp + int_miss.1);
   }
   // Observation model
   if (model_obs) {

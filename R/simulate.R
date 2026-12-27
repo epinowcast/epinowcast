@@ -40,7 +40,9 @@
 #' These are merged over the model's prior-based initialisation (as used by
 #' [epinowcast()]), so any parameter not supplied is initialised from its prior
 #' rather than from `cmdstanr`'s default. A scale (for example
-#' `refp_arima_sigma`) can be set to 0 to switch its variation off.
+#' `refp_arima_sigma`) can be set to 0 to switch its variation off. Intercepts
+#' (for example `refp_mean_int`) are on their original scale, which is the
+#' value when all covariates are 0 and before any random walk step.
 #'
 #' @param draws Integer number of independent synthetic replicates to draw from
 #' the observation model given the fixed parameters. Default: 1. Values greater
@@ -129,18 +131,16 @@ enw_simulate <- function(data, growth_rate,
   data_list$expr_r_override <- 1L
   data_list$expr_r_override_value <- as.numeric(growth_rate)
 
+  # Supplied intercepts are on their original scale, so tell the model not to
+  # treat them as centred.
+  data_list$centred_intercepts <- 0L
+
   # Merge any user-supplied fixed parameters over the prior-based init so
   # parameters that are not supplied are still initialised from their prior.
   prior_init <- enw_get_data(prepared, "init")()
   init_values <- utils::modifyList(prior_init, parameters)
-  # The module intercepts are sampled on a centred scale (`<prefix>_int_c`,
-  # see the centring reparameterisation in the Stan model), while the
-  # original-scale `<prefix>_int` is a recovered transformed parameter that
-  # the sampler ignores as an init. Map the user-facing original-scale
-  # intercept names onto the centred parameters so fixing them takes effect.
-  # For the simulate use case (no design covariates or integrated latent on
-  # the fixed intercept) the two scales coincide, so this fixes the intended
-  # value exactly.
+  # The sampler only accepts inits for the `<prefix>_int_c` parameters, so
+  # rename the intercepts to match.
   init_values <- .map_centred_intercepts(init_values)
   init_values <- .offset_zero_scales(init_values)
 
@@ -236,18 +236,18 @@ enw_simulate <- function(data, growth_rate,
   invisible(fit)
 }
 
-#' Map original-scale intercept init values to their centred parameters
+#' Rename intercept init values to the sampled parameters
 #'
-#' The module intercepts are sampled on a centred scale
-#' (`<prefix>_int_c`); the original-scale `<prefix>_int` is a recovered
-#' transformed parameter that the sampler ignores as an init. This rewrites
-#' any original-scale intercept entries in an init list to the centred
-#' parameter name so that fixing them takes effect.
+#' The module intercepts are sampled as `<prefix>_int_c`. `<prefix>_int` is a
+#' transformed parameter that the sampler ignores as an init. This renames
+#' intercept entries in an init list so that fixing them takes effect. The
+#' values stay on their original scale, so the model must be run with
+#' `centred_intercepts = 0`.
 #'
 #' @param init A named list of init values.
 #'
-#' @return The init list with original-scale intercept names mapped to their
-#' centred `<prefix>_int_c` equivalents.
+#' @return The init list with `<prefix>_int` entries renamed to
+#' `<prefix>_int_c`.
 #'
 #' @keywords internal
 .map_centred_intercepts <- function(init) {
