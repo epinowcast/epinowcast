@@ -38,7 +38,8 @@ the daily growth rate. Alternatively a bounded \verb{<dist_spec>} from the
 which is discretised to a daily probability mass function (PMF) using
 \code{\link[distspec:discretise]{distspec::discretise()}}. As the renewal equation has no weight for the
 current day, the probability of a delay of zero days is dropped and the
-PMF renormalised.}
+PMF renormalised.
+Alternatively, use \code{\link[=enw_uncertain]{enw_uncertain()}} to estimate the parameters.}
 
 \item{observation}{A formula (as implemented in \code{\link[=enw_formula]{enw_formula()}}) describing
 the modifiers used to adjust expected observations. This can use features
@@ -61,7 +62,8 @@ minus one, as the period is extended to cover the delay. A bounded
 \verb{<dist_spec>} from
 the \code{distspec} package (e.g. \code{distspec::LogNormal(mean = 5, sd = 2, max = 15)}) can be used in place of a PMF (including within a list) and
 is discretised using \code{\link[distspec:discretise]{distspec::discretise()}} with the first entry the
-probability of a delay of zero days.}
+probability of a delay of zero days.
+Alternatively, use \code{\link[=enw_uncertain]{enw_uncertain()}} to estimate the parameters.}
 
 \item{population}{Optional initial susceptible population for the
 susceptible-depletion adjustment of the renewal process. Defaults to \code{NULL}

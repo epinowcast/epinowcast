@@ -17,6 +17,8 @@
 - `enw_expectation()` now accepts a bounded `<dist_spec>` (e.g. `distspec::Gamma(mean = 4, sd = 3, max = 15)`) for the `generation_time` and `latent_reporting_delay` arguments, which is discretised to a daily probability mass function using `distspec::discretise()` (and so the double interval censoring approach of `primarycensored`).
   As the renewal equation has no weight for the current day, the probability of a generation time of zero days is dropped and the probability mass function renormalised.
   See #893 by @seabbs.
+- `enw_expectation()` now accepts uncertain generation time and latent reporting delay distributions, with parameters estimated in the model.
+  See #177 and #178.
 
 ## Package
 
