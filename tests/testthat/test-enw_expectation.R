@@ -302,3 +302,29 @@ test_that("enw_expectation warns when population is set without a renewal", {
     "uncertain"
   )
 })
+
+test_that("enw_expectation() counts seeding and latent delays in timesteps", {
+  start <- as.IDate("2024-01-01")
+  obs <- data.table::CJ(reference_date = start + 7 * (0:9), delay = 0:2)
+  obs[, report_date := reference_date + 7 * delay][, delay := NULL]
+  obs <- obs[report_date <= start + 7 * 9][, confirm := 1L]
+  pobs <- suppressWarnings(
+    enw_preprocess_data(obs, max_delay = 3, timestep = "week")
+  )
+  for (generation_time in list(1, c(0.5, 0.5), c(0.2, 0.5, 0.3))) {
+    for (delay in list(1, c(0.6, 0.4), c(0.5, 0.3, 0.2))) {
+      exp <- enw_expectation(
+        r = ~1, generation_time = generation_time,
+        latent_reporting_delay = delay, data = pobs
+      )
+      # The latent series covers the 10 observed weeks and the delay padding
+      expect_equal(exp$data$expr_ft, 10 + length(delay) - 1)
+      expect_identical(
+        as.numeric(exp$data_raw$r$date),
+        as.numeric(start) + 7 * seq(
+          length(generation_time) - length(delay) + 1, 9
+        )
+      )
+    }
+  }
+})
