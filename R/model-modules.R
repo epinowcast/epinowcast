@@ -499,7 +499,8 @@ enw_report <- function(non_parametric = ~0, structural = NULL, data) {
     distribution = c("Normal", "Zero truncated normal"),
     description = paste(
       c("First", "Second"), "parameter of the",
-      gsub("_", " ", arg, fixed = TRUE), "distribution (only used when uncertain)"
+      gsub("_", " ", arg, fixed = TRUE),
+      "distribution (only used when uncertain)"
     )
   )
 }
@@ -987,7 +988,8 @@ enw_report <- function(non_parametric = ~0, structural = NULL, data) {
 #' The prior for `meanlog` must be a [distspec::Normal()]. The other parameters
 #' are positive (with a lower bound of 0.001) and can also have
 #' [distspec::LogNormal()], [distspec::Gamma()], or [distspec::Exponential()]
-#' priors. A parameter given as a number is held fixed.
+#' priors. A parameter given as a positive number is held fixed. A negative
+#' `meanlog` cannot be fixed when `sdlog` is a distribution.
 #'
 #' The parameters are named `expr_gt_par1` and `expr_gt_par2` for the
 #' generation time, and `expl_lrd_par1` and `expl_lrd_par2` for the latent

@@ -121,7 +121,8 @@ deviation, \code{distspec} approximates the natural parameters with a warning.
 The prior for \code{meanlog} must be a \code{\link[distspec:Normal]{distspec::Normal()}}. The other parameters
 are positive (with a lower bound of 0.001) and can also have
 \code{\link[distspec:LogNormal]{distspec::LogNormal()}}, \code{\link[distspec:Gamma]{distspec::Gamma()}}, or \code{\link[distspec:Exponential]{distspec::Exponential()}}
-priors. A parameter given as a number is held fixed.
+priors. A parameter given as a positive number is held fixed. A negative
+\code{meanlog} cannot be fixed when \code{sdlog} is a distribution.
 
 The parameters are named \code{expr_gt_par1} and \code{expr_gt_par2} for the
 generation time, and \code{expl_lrd_par1} and \code{expl_lrd_par2} for the latent

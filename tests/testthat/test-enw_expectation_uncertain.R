@@ -22,8 +22,9 @@ fit_uncertain <- function(pobs, expectation, ...) {
     fit = enw_fit_opts(
       chains = 2, parallel_chains = 2, iter_warmup = 500,
       iter_sampling = 500, pp = FALSE, show_messages = FALSE,
-      refresh = 0, adapt_delta = 0.95, seed = 1, ...
-    )
+      refresh = 0, adapt_delta = 0.95, seed = 1
+    ),
+    ...
   ))
 }
 
@@ -47,8 +48,8 @@ expected_obs <- function(expectation, pobs, init = NULL, pars = list()) {
   init <- utils::modifyList(init, pars)
   fit <- suppressMessages(compiled$sample(
     data = captured$data[[1]], init = list(init), fixed_param = TRUE,
-    chains = 1, iter_sampling = 1, refresh = 0, show_messages = FALSE,
-    sig_figs = 12
+    chains = 1, threads_per_chain = 1, iter_sampling = 1, refresh = 0,
+    show_messages = FALSE, sig_figs = 12
   ))
   list(
     init = init,
@@ -56,7 +57,7 @@ expected_obs <- function(expectation, pobs, init = NULL, pars = list()) {
   )
 }
 
-compiled <- suppressMessages(enw_model(verbose = FALSE, threads = FALSE))
+compiled <- suppressMessages(enw_model(verbose = FALSE))
 
 test_that("uncertain and fixed delays give the same expected observations at
            the same parameter values", {
@@ -210,4 +211,28 @@ test_that("an uncertain generation time samples and mixes (#178)", {
   draws <- nowcast$fit[[1]]$summary(c("expr_gt_par1", "expr_gt_par2"))
   expect_true(all(is.finite(draws$mean)))
   expect_true(all(draws$rhat < 1.1))
+})
+
+test_that("other families, fixed parameters, and replaced priors sample", {
+  set.seed(3)
+  pobs <- build_fully_reported(rpois(40, 100 * exp(0.03 * seq_len(40))))
+  expectation <- enw_expectation(
+    ~1,
+    generation_time = distspec::Exponential(
+      rate = distspec::LogNormal(meanlog = log(0.3), sdlog = 0.1), max = 8
+    ),
+    latent_reporting_delay = distspec::Gamma(
+      shape = distspec::Normal(3, 0.2), rate = 1, max = 8
+    ),
+    data = pobs
+  )
+  nowcast <- fit_uncertain(
+    pobs, expectation,
+    priors = list(expl_lrd_par1 = distspec::Gamma(shape = 400, rate = 100))
+  )
+  expect_lt(nowcast$max_rhat, 1.1)
+  # The data say little about the delays so the priors should be recovered
+  draws <- nowcast$fit[[1]]$summary(c("expr_gt_par1", "expl_lrd_par1"))
+  expect_identical(draws$variable, c("expr_gt_par1[1]", "expl_lrd_par1[1]"))
+  expect_equal(draws$mean, c(0.3, 4), tolerance = 0.1)
 })
