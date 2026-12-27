@@ -411,7 +411,7 @@ enw_sample <- function(data, model = epinowcast::enw_model(),
 
   if (diagnostics) {
     fit <- out$fit[[1]]
-    diag <- fit$sampler_diagnostics(format = "df")
+    diag <- fit$sampler_diagnostics(format = "draws_df")
     diagnostics <- data.table(
       samples = nrow(diag),
       max_rhat = round(max(
@@ -506,7 +506,10 @@ enw_pathfinder <- function(data, model = epinowcast::enw_model(),
                            diagnostics = TRUE, init = NULL, ...) {
   if (is.null(model[["pathfinder"]])) {
     cli::cli_abort(
-      "`pathfinder` algorithm unavailable. Requires CmdStan >=2.34."
+      paste(
+        "`pathfinder` algorithm unavailable. Requires CmdStan >=2.34 and the",
+        "{.val cmdstanr} backend."
+      )
     )
   }
   dot_args <- list(...)
@@ -566,6 +569,13 @@ enw_pathfinder <- function(data, model = epinowcast::enw_model(),
 #' for [cmdstanr::cmdstan_model()] for further details. Note that the `threads`
 #' argument replaces `stan_threads`.
 #'
+#' @param backend Character string, the software used to fit the model. One of
+#' `"cmdstanr"` (the default) or `"stanli"`. The experimental `"stanli"`
+#' backend uses [stanli](https://github.com/seantalts/stanli), which needs
+#' neither CmdStan nor a C++ toolchain. It only supports [enw_sample()] with
+#' `init_method = "prior"`. The `threads`, `profile`, `stanc_options`,
+#' `cpp_options`, and `...` arguments do not apply to it.
+#'
 #' @param ... Additional arguments passed to [cmdstanr::cmdstan_model()].
 #'
 #' @return A `cmdstanr` model.
@@ -576,6 +586,8 @@ enw_pathfinder <- function(data, model = epinowcast::enw_model(),
 #' @inheritParams write_stan_files_no_profile
 #' @examplesIf interactive()
 #' mod <- enw_model()
+#' # Fit without a C++ toolchain
+#' mod <- enw_model(backend = "stanli")
 enw_model <- function(model = system.file(
                         "stan", "epinowcast.stan",
                         package = "epinowcast"
@@ -584,11 +596,27 @@ enw_model <- function(model = system.file(
                       compile = TRUE, threads = TRUE, profile = FALSE,
                       target_dir = epinowcast::enw_get_cache(),
                       stanc_options = list(),
-                      cpp_options = list(), verbose = TRUE, ...) {
-  check_cmdstanr()
+                      cpp_options = list(), verbose = TRUE,
+                      backend = c("cmdstanr", "stanli"), ...) {
+  backend <- rlang::arg_match(backend)
+  if (backend == "cmdstanr") {
+    check_cmdstanr()
+  } else {
+    check_stanli()
+  }
   if (verbose) {
     cli::cli_alert_info("Using model {model}.")
     cli::cli_alert_info("Include is {toString(include)}.")
+  }
+
+  if (backend == "stanli") {
+    if (compile) {
+      model <- stanli::cstan_model(
+        paste(readLines(model, warn = FALSE), collapse = "\n"),
+        include_paths = include
+      )
+    }
+    return(model)
   }
 
   if (!profile) {

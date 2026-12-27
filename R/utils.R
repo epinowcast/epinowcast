@@ -23,6 +23,27 @@ check_cmdstanr <- function() {
   }
 }
 
+#' Check that stanli is installed
+#'
+#' @description Checks that a recent enough version of the `stanli` package is
+#' available and provides a helpful error message if not.
+#'
+#' @return NULL (called for side effect of raising an error if stanli
+#' is not installed)
+#' @keywords internal
+check_stanli <- function() {
+  if (!requireNamespace("stanli", quietly = TRUE) ||
+    utils::packageVersion("stanli") < "0.45.0") {
+    cli::cli_abort(c(
+      "{.pkg stanli} 0.45.0 or later is required but not installed.",
+      i = paste0(
+        '{.code install.packages("stanli", ',
+        'repos = c("https://seantalts.r-universe.dev", getOption("repos")))}'
+      )
+    ))
+  }
+}
+
 #' @title Check an object is a Date
 #' @description Checks that an object is a date
 #' @param x An object
