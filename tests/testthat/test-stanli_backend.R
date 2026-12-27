@@ -38,6 +38,7 @@ test_that("epinowcast() reproduces the example fit using stanli", {
   expect_s3_class(nowcast$fit[[1]], "stanli_cstanfit")
   expect_lt(nowcast$per_divergent_transitions, 0.05)
   expect_lt(nowcast$max_rhat, 1.05)
+  expect_gt(nowcast$run_time, 0)
 
   stanli_fit <- summary(nowcast, type = "fit")
   cmdstan_fit <- summary(expected, type = "fit")
