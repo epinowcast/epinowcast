@@ -1,5 +1,5 @@
 # load example preprocessed data (already regression tested)
-# the `model` object is compiled once in setup-model.R
+# the `model` object is compiled once in setup.R
 pobs <- enw_example("preprocessed")
 
 test_that("epinowcast() preprocesses data and model modules as expected", {

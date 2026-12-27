@@ -5,6 +5,13 @@ options(datatable.print.keys = FALSE)
 # Set cache for testing
 enw_set_cache(tempdir(), type = "session")
 
+# Compile the model once for all test files that need it. This must come after
+# the cache is set so that the user's own model cache is not used.
+if (not_on_cran() && on_ci()) {
+  model <- enw_model()
+  options(mc.cores = 2)
+}
+
 # Toy example data
 toy_incidence <- data.table::data.table(
   reference_date = data.table::as.IDate("2021-10-01"),
