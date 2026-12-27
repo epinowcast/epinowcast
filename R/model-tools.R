@@ -400,7 +400,9 @@ enw_sample <- function(data, model = epinowcast::enw_model(),
   )
 
   cli::cli_alert_info("Fitting the model using NUTS")
+  start_time <- proc.time()[["elapsed"]]
   fit <- model$sample(data = data, init = updated_inits$init, ...)
+  elapsed <- proc.time()[["elapsed"]] - start_time
 
   out <- data.table(
     fit = list(fit),
@@ -429,7 +431,12 @@ enw_sample <- function(data, model = epinowcast::enw_model(),
     diagnostics[, per_at_max_treedepth := no_at_max_treedepth / nrow(diag)]
     out <- cbind(out, diagnostics)
 
-    timing <- round(fit$time()$total, 1)
+    timing <- fit$time()$total
+    if (is.na(timing)) {
+      # stanli reports times by chain but no overall time
+      timing <- elapsed
+    }
+    timing <- round(timing, 1)
     out[, run_time := timing]
   }
   out[]
