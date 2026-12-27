@@ -27,7 +27,8 @@
 #' be fully specified and define the structure of the simulation, exactly as
 #' for [epinowcast()]. A preprocessed `data` object (see
 #' [enw_preprocess_data()]) defines the dates, groups, and maximum delay to
-#' simulate over.
+#' simulate over. Its counts are not used to simulate, but summaries still
+#' show them in the `confirm` column.
 #'
 #' @param growth_rate A numeric vector of log growth rates of length 1
 #' (recycled) or `expr_t * g` (one value per modelled time point and group,
@@ -131,9 +132,9 @@ enw_simulate <- function(data, growth_rate,
   data_list$expr_r_override <- 1L
   data_list$expr_r_override_value <- as.numeric(growth_rate)
 
-  # Supplied intercepts are on their original scale, so tell the model not to
-  # treat them as centred.
-  data_list$centred_intercepts <- 0L
+  # Take the intercepts on their original scale and simulate final counts
+  # without using the counts in `data`.
+  data_list$simulate <- 1L
 
   # Merge any user-supplied fixed parameters over the prior-based init so
   # parameters that are not supplied are still initialised from their prior.
@@ -214,7 +215,8 @@ enw_simulate <- function(data, growth_rate,
 #' @keywords internal
 #' @importFrom cli cli_abort
 .check_simulation <- function(fit) {
-  if (!all(fit$return_codes() %in% 0)) {
+  return_codes <- fit$return_codes()
+  if (anyNA(return_codes) || any(return_codes != 0)) {
     cli::cli_abort(c(
       "The simulation failed.",
       i = "See the CmdStan output above. A common cause is an element of
@@ -242,7 +244,7 @@ enw_simulate <- function(data, growth_rate,
 #' transformed parameter that the sampler ignores as an init. This renames
 #' intercept entries in an init list so that fixing them takes effect. The
 #' values stay on their original scale, so the model must be run with
-#' `centred_intercepts = 0`.
+#' `simulate = 1`.
 #'
 #' @param init A named list of init values.
 #'

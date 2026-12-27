@@ -103,18 +103,18 @@ tuple(real, real) centring_offsets(
  *
  * @param off The `(design, latent)` offsets from `centring_offsets()`.
  *
- * @param centred If 1 the sampled intercept is on the centred scale. If 0 it
+ * @param original If 0 the sampled intercept is on the centred scale. If 1 it
  * is already the original-scale intercept, as used by `enw_simulate()`.
  *
  * @return `(shift, original)`, the value to add to the predictor and the
  * original-scale intercept.
  */
 tuple(real, real) resolve_intercept(real intercept, tuple(real, real) off,
-                                    int centred) {
-  if (centred) {
-    return (-off.1, intercept - off.1 - off.2);
+                                    int original) {
+  if (original) {
+    return (off.2, intercept);
   }
-  return (off.2, intercept);
+  return (-off.1, intercept - off.1 - off.2);
 }
 
 vector regression_predictor(

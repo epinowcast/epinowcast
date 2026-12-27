@@ -31,8 +31,8 @@
       $data$sparse_design
       [1] 0
       
-      $data$centred_intercepts
-      [1] 1
+      $data$simulate
+      [1] 0
       
       
       $args

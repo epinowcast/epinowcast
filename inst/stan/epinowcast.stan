@@ -360,9 +360,10 @@ data {
   // Switch to use sparse or dense matrices
   int sparse_design;
 
-  // Are the sampled intercepts on the centred scale (1, the default) or the
-  // original scale (0, used by enw_simulate() to fix them)?
-  int<lower=0, upper=1> centred_intercepts;
+  // Set to 1 by enw_simulate(). The sampled intercepts are then on their
+  // original scale, so they can be fixed, and the final counts are fully
+  // simulated rather than using the observations.
+  int<lower=0, upper=1> simulate;
 }
 
 transformed data{
@@ -544,7 +545,7 @@ transformed parameters{
         expr_gp_rho, expr_gp_alpha
       );
       tuple(real, real) int_r = resolve_intercept(
-        expr_r_int_c[1], off, centred_intercepts
+        expr_r_int_c[1], off, simulate
       );
       r = r + int_r.1;           // centre the design contribution
       expr_r_int[1] = int_r.2;   // recover raw intercept
@@ -617,7 +618,7 @@ transformed parameters{
         refp_gp_rho, refp_gp_alpha
       );
       tuple(real, real) int_refp = resolve_intercept(
-        refp_mean_int_c[1], off, centred_intercepts
+        refp_mean_int_c[1], off, simulate
       );
       refp_mean = refp_mean + int_refp.1;
       refp_mean_int[1] = int_refp.2;
@@ -685,7 +686,7 @@ transformed parameters{
         refnp_gp_rho, refnp_gp_alpha
       );
       tuple(real, real) int_refnp = resolve_intercept(
-        refnp_int_c[1], off, centred_intercepts
+        refnp_int_c[1], off, simulate
       );
       refnp_lh = refnp_lh + int_refnp.1;
       refnp_int[1] = int_refnp.2;
@@ -732,7 +733,7 @@ transformed parameters{
       miss_gp_rho, miss_gp_alpha
     );
     tuple(real, real) int_miss = resolve_intercept(
-      miss_int_c[1], off, centred_intercepts
+      miss_int_c[1], off, simulate
     );
     miss_int[1] = int_miss.2;
     miss_ref_lprop = log_inv_logit(miss_lp + int_miss.1);
@@ -1043,7 +1044,7 @@ generated quantities {
         // Add all estimated reported observations
         pp_inf_obs[i, k] = sum(segment(pp_obs_all, f[1], f[3]));
 
-        if (nl[3]) {
+        if (nl[3] && !simulate) {
           // Index lookup to start from where we currently are
           array[nl[3]] int filt_obs_lookup = segment(
             flat_obs_lookup, nl[1], nl[3]
