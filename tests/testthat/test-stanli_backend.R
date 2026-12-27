@@ -6,6 +6,14 @@ test_that("enw_model() checks the backend", {
   expect_error(enw_model(backend = "other"), "must be one of")
 })
 
+test_that("enw_model() explains how to install stanli", {
+  local_mocked_bindings(
+    requireNamespace = function(...) FALSE,
+    .package = "base"
+  )
+  expect_error(enw_model(backend = "stanli"), "stanli.*is required")
+})
+
 test_that("enw_model() returns the model path when not compiling for stanli", {
   skip_if_no_stanli()
   path <- enw_model(backend = "stanli", compile = FALSE, verbose = FALSE)
