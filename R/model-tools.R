@@ -227,7 +227,8 @@ enw_formula_as_data_list <- function(formula, prefix, drop_intercept = FALSE) {
 #' identifies the support of the parameter it is placed on: `"Normal"`
 #' priors are on unbounded parameters, `"Zero truncated normal"` and
 #' `"Log normal"` priors on positive parameters, and `"Uniform"` priors on
-#' the ARIMA partial autocorrelations in (-1, 1). The prior family passed
+#' the ARIMA partial autocorrelations in (-1, 1). `"Fixed"` marks a parameter
+#' of an uncertain delay that is not estimated. The prior family passed
 #' to the Stan model must be supported on that parameter.
 #'
 #' @param distribution A character string naming the default prior family
@@ -247,6 +248,8 @@ enw_formula_as_data_list <- function(formula, prefix, drop_intercept = FALSE) {
     positive
   } else if (isTRUE(distribution == "Uniform")) {
     c("normal", "fixed")
+  } else if (isTRUE(distribution == "Fixed")) {
+    "fixed"
   } else {
     # An unknown distribution (e.g. a prior table without a `distribution`
     # column) accepts any supported family.
@@ -397,6 +400,14 @@ enw_formula_as_data_list <- function(formula, prefix, drop_intercept = FALSE) {
         "The prior for {.var {variable}} must be a {.or {.code {allowed}}} ",
         "distribution as the model applies a {distribution} prior, not a ",
         "{.val {family}} distribution"
+      )
+    )
+  }
+  if (family != "fixed" && distspec::is_constrained(prior)) {
+    cli::cli_abort(
+      paste0(
+        "The prior for {.var {variable}} must not be bounded with {.arg max} ",
+        "or {.arg cdf_max} as the model does not truncate priors"
       )
     )
   }

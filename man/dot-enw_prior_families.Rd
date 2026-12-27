@@ -20,7 +20,8 @@ The default \code{distribution} of a prior (see \code{\link[=.enw_prior_table]{.
 identifies the support of the parameter it is placed on: \code{"Normal"}
 priors are on unbounded parameters, \code{"Zero truncated normal"} and
 \code{"Log normal"} priors on positive parameters, and \code{"Uniform"} priors on
-the ARIMA partial autocorrelations in (-1, 1). The prior family passed
+the ARIMA partial autocorrelations in (-1, 1). \code{"Fixed"} marks a parameter
+of an uncertain delay that is not estimated. The prior family passed
 to the Stan model must be supported on that parameter.
 }
 \keyword{internal}

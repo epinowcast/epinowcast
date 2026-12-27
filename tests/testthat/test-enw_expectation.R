@@ -32,8 +32,8 @@ test_that("enw_expectation produces the expected default model", {
     exp$inits(c(exp$data, obs$data), exp$priors)(),
     c(
       "expr_beta", "expr_beta_sd", "expr_lelatent_int", "expr_r_int",
-      "expr_gt_mean", "expr_gt_sd", "expl_lrd_mean", "expl_lrd_sd",
       "expl_beta", "expl_beta_sd",
+      "expr_gt_par1", "expr_gt_par2", "expl_lrd_par1", "expl_lrd_par2",
       "expr_arima_pacf", "expr_arima_theta", "expr_arima_sigma",
       "expr_gp_rho", "expr_gp_alpha",
       "expl_arima_pacf", "expl_arima_theta", "expl_arima_sigma",
@@ -137,9 +137,9 @@ test_that(
       ),
       list(
         expr_beta = 3L, expr_beta_sd = 1L, expr_lelatent_int = c(2L, 3L),
-        expr_r_int = 1L, expr_gt_mean = NULL, expr_gt_sd = NULL,
-        expl_lrd_mean = NULL, expl_lrd_sd = NULL,
-        expl_beta = 6L, expl_beta_sd = 3L,
+        expr_r_int = 1L, expl_beta = 6L, expl_beta_sd = 3L,
+        expr_gt_par1 = NULL, expr_gt_par2 = NULL,
+        expl_lrd_par1 = NULL, expl_lrd_par2 = NULL,
         expr_arima_pacf = NULL, expr_arima_theta = NULL,
         expr_arima_sigma = NULL,
         expr_gp_rho = NULL, expr_gp_alpha = NULL,
@@ -194,24 +194,14 @@ test_that("enw_expectation() accepts a list of time-varying latent reporting
   expect_identical(from_dist$priors, single$priors)
 })
 
-test_that("enw_expectation() requires bounded dist_spec objects with fixed
-           parameters", {
+test_that("enw_expectation() requires bounded dist_spec objects with
+           probability mass", {
   pobs <- enw_example("preprocessed")
   expect_error(
     enw_expectation(
       ~1, generation_time = distspec::Gamma(mean = 4, sd = 3), data = pobs
     ),
     "bounded"
-  )
-  expect_error(
-    enw_expectation(
-      ~1,
-      generation_time = distspec::Gamma(
-        shape = distspec::Normal(2, 0.5), rate = 1, max = 10
-      ),
-      data = pobs
-    ),
-    "fixed \\(numeric\\) parameters"
   )
   expect_error(
     enw_expectation(
@@ -232,35 +222,77 @@ test_that(".enw_as_pmf() returns numeric vectors unchanged and convolves sums
   )
 })
 
-test_that("uncertain generation time/latent delay sd inits stay strictly
-           above the Stan `<lower=1e-3>` bound (#836)", {
-  # A tiny sd-prior scale forces the sd init draw well below 1e-3, so the
-  # floor is guaranteed to bind (`pmax()` clips it to the floor value).
-  gt_spec <- enw_uncertain(
-    "lognormal", mean = c(1, 1), sd = c(1e-8, 1e-8), max = 5
+test_that("enw_expectation() accepts uncertain delays", {
+  gt <- distspec::LogNormal(
+    meanlog = distspec::Normal(1.6, 0.05),
+    sdlog = distspec::Normal(0.4, 0.05), max = 10
   )
-  lrd_spec <- enw_uncertain(
-    "gamma", mean = c(1, 1), sd = c(1e-8, 1e-8), max = 5
+  lrd <- distspec::Gamma(shape = distspec::Normal(3, 0.5), rate = 1, max = 8)
+  uncertain <- enw_expectation(
+    ~1, generation_time = gt, latent_reporting_delay = lrd, data = pobs
   )
-  expectation <- enw_expectation(
-    r = ~1, generation_time = gt_spec, latent_reporting_delay = lrd_spec,
+  fixed <- enw_expectation(
+    ~1,
+    generation_time = distspec::LogNormal(1.6, 0.4, max = 10),
+    latent_reporting_delay = distspec::Gamma(shape = 3, rate = 1, max = 8),
     data = pobs
   )
-  set.seed(1)
-  # The `_p` prior-data fields (e.g. `expr_gt_mean_p`) are assembled from
-  # `$priors` by `epinowcast()` itself (see `enw_priors_as_data_list()`);
-  # reproduce that merge here to exercise `$inits()` as it is actually
-  # called.
+  expect_identical(uncertain$data$expr_gt_dist, 2L)
+  expect_identical(uncertain$data$expl_lrd_dist, 3L)
+  expect_identical(fixed$data$expr_gt_dist, 0L)
+  expect_identical(fixed$data$expl_lrd_dist, 0L)
+  # The dimensions of the model are the same as for the fixed distributions
+  same <- setdiff(
+    names(fixed$data),
+    c(
+      "expr_gt_dist", "expr_lrgt", "expl_lrd_dist", "expl_lrd", "expl_lrd_w_n",
+      "expl_lrd_w_idx"
+    )
+  )
+  expect_identical(uncertain$data[same], fixed$data[same])
+  expect_identical(uncertain$data$expl_lrd != 0, fixed$data$expl_lrd != 0)
+  expect_identical(
+    uncertain$data$expl_lrd_w_n, sum(uncertain$data$expl_lrd != 0)
+  )
+})
+
+test_that("enw_expectation() applies the population adjustment with an
+           uncertain generation time", {
+  expect_no_warning(
+    expectation <- enw_expectation( # nolint: implicit_assignment_linter
+      ~1,
+      generation_time = distspec::Exponential(
+        rate = distspec::Normal(0.3, 0.05), max = 10
+      ),
+      population = 1e6, data = pobs
+    )
+  )
+  expect_identical(expectation$data$expr_pop_use, 1L)
+})
+
+test_that("Initial values of uncertain delay parameters respect their bounds
+           and skip fixed parameters", {
+  expectation <- enw_expectation(
+    r = ~1,
+    generation_time = distspec::LogNormal(
+      meanlog = distspec::Normal(-1, 0.1),
+      sdlog = distspec::Normal(1e-8, 1e-8), max = 5
+    ),
+    latent_reporting_delay = distspec::Gamma(
+      shape = 2, rate = distspec::Normal(1e-8, 1e-8), max = 5
+    ),
+    data = pobs
+  )
   data_list <- c(
     expectation$data, list(g = pobs$groups[[1]]),
     enw_priors_as_data_list(expectation$priors)
   )
   inits <- expectation$inits(data_list, expectation$priors)()
-  # Stan's unconstraining transform for `<lower=1e-3>` is `log(x - 1e-3)`,
-  # which is -Inf (and rejected) at exactly the bound, so the init must be
-  # strictly greater, not merely `>= 1e-3`.
-  expect_gt(as.vector(inits$expr_gt_sd), 1e-3)
-  expect_gt(as.vector(inits$expl_lrd_sd), 1e-3)
+  expect_lt(as.vector(inits$expr_gt_par1), 0)
+  # Values at the lower bound of 1e-3 are rejected by Stan
+  expect_gt(as.vector(inits$expr_gt_par2), 1e-3)
+  expect_length(inits$expl_lrd_par1, 0)
+  expect_gt(as.vector(inits$expl_lrd_par2), 1e-3)
 })
 
 test_that("enw_expectation defaults to no susceptible-depletion adjustment", {

@@ -451,23 +451,20 @@ enw_report <- function(non_parametric = ~0, structural = NULL, data) {
 #' Internal helper used by [enw_expectation()] to handle both fixed PMFs and
 #' delays estimated in the model.
 #'
-#' @param x A numeric PMF, a `<dist_spec>`, a list of either, or an
-#' `enw_uncertain` object.
+#' @param x A numeric PMF, a `<dist_spec>`, or a list of either.
 #' @param arg The argument name, used for error messages.
 #' @param drop_zero Logical, defaults to `FALSE`. Should the probability of a
 #' delay of zero days be dropped (as required for a generation time)?
 #'
 #' @return A list with elements `pmf` (the PMF or list of PMFs, a uniform
 #' placeholder when uncertain), `n` (its length), `total` (the sum of each
-#' PMF), `dist` (Stan distribution id, 0 when fixed), `mean_p`, and `sd_p`
-#' (parameter priors).
+#' PMF), `dist` (Stan distribution id, 0 when fixed), and `prior`,
+#' `distribution`, and `description` (the prior table entries of the two
+#' delay parameters, placeholders when these are not estimated).
 #' @noRd
 .expectation_delay_spec <- function(x, arg, drop_zero = FALSE) {
-  if (inherits(x, "enw_uncertain")) {
-    return(list(
-      pmf = rep(1 / x$max, x$max), n = x$max, total = 1, dist = x$dist_id,
-      mean_p = x$mean_p, sd_p = x$sd_p
-    ))
+  if (inherits(x, "dist_spec") && .enw_is_uncertain(x)) {
+    return(.uncertain_delay_spec(x, arg, drop_zero = drop_zero))
   }
   varying <- is.list(x) && !inherits(x, "dist_spec")
   pmfs <- purrr::map(
@@ -483,11 +480,128 @@ enw_report <- function(non_parametric = ~0, structural = NULL, data) {
       "finite, non-negative values and a positive sum"
     ))
   }
-  list(
-    pmf = if (varying) pmfs else pmfs[[1]], n = length(pmfs[[1]]),
-    total = vapply(pmfs, sum, numeric(1)), dist = 0L,
-    mean_p = c(1, 1), sd_p = c(0.5, 1)
+  c(
+    list(
+      pmf = if (varying) pmfs else pmfs[[1]], n = length(pmfs[[1]]),
+      total = vapply(pmfs, sum, numeric(1)), dist = 0L
+    ),
+    .unused_delay_priors(arg)
   )
+}
+
+# Placeholder prior table entries for delay parameters that are not estimated.
+# The Stan model needs these as data but does not use them.
+.unused_delay_priors <- function(arg) {
+  list(
+    prior = list(
+      distspec::Normal(mean = 1, sd = 1), distspec::Normal(mean = 0.5, sd = 1)
+    ),
+    distribution = c("Normal", "Zero truncated normal"),
+    description = paste(
+      c("First", "Second"), "parameter of the",
+      gsub("_", " ", arg, fixed = TRUE), "distribution (only used when uncertain)"
+    )
+  )
+}
+
+#' Specification of a delay with uncertain parameters
+#'
+#' The distribution is discretised in the Stan model (see `delay_log_pmf()` in
+#' `inst/stan/functions/primarycensored_pmf.stan`). Its natural parameters, as
+#' defined by `distspec`, are the model parameters, so the distributions given
+#' for them are used directly as priors. Anything the model cannot represent
+#' exactly is an error.
+#'
+#' @inheritParams .expectation_delay_spec
+#' @return As for `.expectation_delay_spec()`.
+#' @noRd
+.uncertain_delay_spec <- function(x, arg, drop_zero = FALSE) {
+  if (distspec::ndist(x) != 1) {
+    cli::cli_abort(paste0(
+      "{.arg {arg}} must be a single distribution when it has uncertain ",
+      "parameters, not a sum of distributions"
+    ))
+  }
+  # Ids and natural parameters (in order) of the families the Stan model
+  # can discretise
+  families <- list(
+    exp = list(id = 1L, name = "exponential", par = "rate"),
+    lognormal = list(id = 2L, name = "lognormal", par = c("meanlog", "sdlog")),
+    gamma = list(id = 3L, name = "gamma", par = c("shape", "rate"))
+  )
+  family <- families[[distspec::get_distribution(x)]]
+  if (is.null(family)) {
+    cli::cli_abort(paste0(
+      "{.arg {arg}} must be a {.fn distspec::LogNormal}, ",
+      "{.fn distspec::Gamma}, or {.fn distspec::Exponential} distribution ",
+      "when it has uncertain parameters, not a ",
+      "{.val {distspec::get_distribution(x)}} distribution"
+    ))
+  }
+  n <- .uncertain_delay_length(x, arg, drop_zero = drop_zero)
+  out <- c(
+    list(pmf = rep(1 / n, n), n = n, total = 1, dist = family$id),
+    .unused_delay_priors(arg)
+  )
+  parameters <- distspec::get_parameters(x)
+  for (i in seq_along(family$par)) {
+    par <- family$par[i]
+    name <- paste(par, "of", arg)
+    out$description[i] <- paste(
+      par, "of the", family$name, gsub("_", " ", arg, fixed = TRUE),
+      "distribution"
+    )
+    out$distribution[i] <- if (par == "meanlog") {
+      "Normal"
+    } else {
+      "Zero truncated normal"
+    }
+    prior <- parameters[[par]]
+    if (is.numeric(prior)) {
+      .check_fixed_delay_par(prior, name)
+      prior <- distspec::Fixed(prior)
+      out$distribution[i] <- "Fixed"
+    }
+    .enw_check_prior(prior, out$distribution[i], name)
+    out$prior[[i]] <- prior
+  }
+  out
+}
+
+# Length of the PMF of an uncertain delay. The length has to be known before
+# fitting, so it must come from `max` and not from `cdf_max`.
+.uncertain_delay_length <- function(x, arg, drop_zero = FALSE) {
+  cdf_max <- attr(x, "cdf_max", exact = TRUE)
+  if (!is.null(cdf_max) && cdf_max < 1) {
+    cli::cli_abort(paste0(
+      "{.arg {arg}} must be bounded with {.arg max} and not {.arg cdf_max} ",
+      "when it has uncertain parameters, as the bound would vary with the ",
+      "parameters"
+    ))
+  }
+  max_delay <- attr(x, "max", exact = TRUE)
+  min_max <- 2 + drop_zero
+  if (is.null(max_delay) || !is.finite(max_delay) || max_delay < min_max ||
+    max_delay != round(max_delay)) {
+    cli::cli_abort(paste0(
+      "{.arg {arg}} must be a bounded {.cls dist_spec} with a whole number ",
+      "{.arg max} of at least {min_max} (e.g. {.code max = 15}) when it has ",
+      "uncertain parameters"
+    ))
+  }
+  as.integer(max_delay - drop_zero)
+}
+
+# Fixed parameters are stored as `distspec::Fixed()`, which cannot be negative.
+.check_fixed_delay_par <- function(x, name) {
+  if (length(x) != 1 || !is.finite(x) || x < 0 ||
+    (x == 0 && !startsWith(name, "meanlog"))) {
+    cli::cli_abort(c(
+      "The fixed {name} must be a single finite positive number",
+      i = "Use a distribution with a small standard deviation for other values"
+    ))
+  }
+  invisible(NULL)
 }
 
 #' Map convolution-matrix nonzeros to PMF indices
@@ -669,6 +783,37 @@ enw_report <- function(non_parametric = ~0, structural = NULL, data) {
   )
 }
 
+#' Initial values for the parameters of an uncertain delay
+#'
+#' @param data The Stan data list.
+#' @param priors Prior means and standard deviations from
+#' `.enw_priors_as_init_list()`.
+#' @param prefix Prefix of the delay in the Stan model, `"expr_gt"` or
+#' `"expl_lrd"`.
+#'
+#' @return A named list of initial values, of length 0 for parameters that are
+#' not estimated. These are parameters the distribution does not have, and
+#' fixed parameters (which have a prior standard deviation of 0).
+#' @noRd
+.delay_inits <- function(data, priors, prefix) {
+  dist <- data[[paste0(prefix, "_dist")]]
+  init <- purrr::map(1:2, function(i) {
+    prior <- priors[[paste0(prefix, "_par", i, "_p")]]
+    if (!isTRUE(dist >= i) || prior[2] == 0) {
+      return(numeric(0))
+    }
+    value <- rnorm(1, prior[1], prior[2] / 10)
+    # All parameters except the meanlog of a lognormal have a lower bound of
+    # 1e-3 in the Stan model. Values at the bound are rejected.
+    if (i == 2 || dist != 2) {
+      value <- max(value, prior[2] / 10, 1e-3 + 1e-6)
+    }
+    array(value)
+  })
+  names(init) <- paste0(prefix, "_par", 1:2)
+  init
+}
+
 #' Sample initial values for the expectation model module
 #'
 #' Internal helper used as the `inits` component of [enw_expectation()]'s
@@ -705,38 +850,9 @@ enw_report <- function(non_parametric = ~0, structural = NULL, data) {
         nrow = data$expr_gt_n, ncol = data$g
       ),
       expr_r_int = numeric(0),
-      expr_gt_mean = numeric(0),
-      expr_gt_sd = numeric(0),
-      expl_lrd_mean = numeric(0),
-      expl_lrd_sd = numeric(0),
       expl_beta = numeric(0),
       expl_beta_sd = numeric(0)
     )
-    if (isTRUE(data$expr_gt_dist > 0)) {
-      init$expr_gt_mean <- array(rnorm(
-        1, priors$expr_gt_mean_p[1], priors$expr_gt_mean_p[2] / 10
-      ))
-      if (data$expr_gt_dist > 1) {
-        # Floor strictly above the Stan `<lower=1e-3>` bound on `expr_gt_sd`:
-        # Stan's unconstraining transform is `log(x - 1e-3)`, which is -Inf
-        # (and rejected) if the initial value lands exactly on the bound.
-        init$expr_gt_sd <- array(pmax(1e-3 + 1e-6, abs(rnorm(
-          1, priors$expr_gt_sd_p[1], priors$expr_gt_sd_p[2] / 10
-        ))))
-      }
-    }
-    if (isTRUE(data$expl_lrd_dist > 0)) {
-      init$expl_lrd_mean <- array(rnorm(
-        1, priors$expl_lrd_mean_p[1], priors$expl_lrd_mean_p[2] / 10
-      ))
-      if (data$expl_lrd_dist > 1) {
-        # Floor strictly above the Stan `<lower=1e-3>` bound on
-        # `expl_lrd_sd` (see the `expr_gt_sd` comment above).
-        init$expl_lrd_sd <- array(pmax(1e-3 + 1e-6, abs(rnorm(
-          1, priors$expl_lrd_sd_p[1], priors$expl_lrd_sd_p[2] / 10
-        ))))
-      }
-    }
     if (data$expr_fncol > 0) {
       init$expr_beta <- array(rnorm(data$expr_fncol, 0, 0.01))
     }
@@ -751,6 +867,8 @@ enw_report <- function(non_parametric = ~0, structural = NULL, data) {
         1, priors$expr_r_int_p[1], priors$expr_r_int_p[2] * 0.1
       ))
     }
+    init <- c(init, .delay_inits(data, priors, "expr_gt"))
+    init <- c(init, .delay_inits(data, priors, "expl_lrd"))
     init <- c(init, .arima_inits(data, priors, "expr"))
     init <- c(init, .gp_inits(data, priors, "expr"))
     if (isTRUE(data$expr_pop_uncertain == 1)) {
@@ -797,8 +915,8 @@ enw_report <- function(non_parametric = ~0, structural = NULL, data) {
 #' which is discretised to a daily probability mass function (PMF) using
 #' [distspec::discretise()]. As the renewal equation has no weight for the
 #' current day, the probability of a delay of zero days is dropped and the
-#' PMF renormalised.
-#' Alternatively, use [enw_uncertain()] to estimate the parameters.
+#' PMF renormalised. The parameters of the distribution can themselves be
+#' distributions, in which case they are estimated (see Details).
 #'
 #' @param observation A formula (as implemented in [enw_formula()]) describing
 #' the modifiers used to adjust expected observations. This can use features
@@ -822,8 +940,9 @@ enw_report <- function(non_parametric = ~0, structural = NULL, data) {
 #' the `distspec` package (e.g. `distspec::LogNormal(mean = 5, sd = 2,
 #' max = 15)`) can be used in place of a PMF (including within a list) and
 #' is discretised using [distspec::discretise()] with the first entry the
-#' probability of a delay of zero days.
-#' Alternatively, use [enw_uncertain()] to estimate the parameters.
+#' probability of a delay of zero days. The parameters of a single
+#' `<dist_spec>` can themselves be distributions, in which case they are
+#' estimated (see Details).
 #'
 #' @param population Optional initial susceptible population for the
 #' susceptible-depletion adjustment of the renewal process. Defaults to `NULL`
@@ -849,6 +968,33 @@ enw_report <- function(non_parametric = ~0, structural = NULL, data) {
 #'
 #' @param ... Additional parameters passed to [enw_add_metaobs_features()]. The
 #' same arguments as passed to `enw_preprocess_data()` should be used here.
+#'
+#' @details
+#' # Uncertain delays
+#'
+#' A `generation_time` or `latent_reporting_delay` with parameters that are
+#' distributions, such as `distspec::LogNormal(meanlog = distspec::Normal(1.6,
+#' 0.05), sdlog = distspec::Normal(0.4, 0.05), max = 15)`, is estimated.
+#' The parameter distributions are the priors, and the PMF is discretised in
+#' the model for each posterior sample in the same way as a fixed distribution.
+#'
+#' [distspec::LogNormal()], [distspec::Gamma()], and [distspec::Exponential()]
+#' are supported and must be bounded by a whole number `max`.
+#' The model estimates the natural parameters (`meanlog` and `sdlog`, `shape`
+#' and `rate`, or `rate`), so distributions should be given for these.
+#' If they are given for other parameters, such as the mean and standard
+#' deviation, `distspec` approximates the natural parameters with a warning.
+#' The prior for `meanlog` must be a [distspec::Normal()]. The other parameters
+#' are positive (with a lower bound of 0.001) and can also have
+#' [distspec::LogNormal()], [distspec::Gamma()], or [distspec::Exponential()]
+#' priors. A parameter given as a number is held fixed.
+#'
+#' The parameters are named `expr_gt_par1` and `expr_gt_par2` for the
+#' generation time, and `expl_lrd_par1` and `expl_lrd_par2` for the latent
+#' reporting delay, in the order above. Their priors can be replaced as for
+#' any other prior (see [enw_replace_priors()]). The generation time is only
+#' weakly identified by incidence data so usually needs informative priors.
+#'
 #' @inherit enw_report return
 #' @inheritParams enw_obs
 #' @family modelmodules
@@ -862,6 +1008,16 @@ enw_report <- function(non_parametric = ~0, structural = NULL, data) {
 #' enw_expectation(
 #'   r = ~ 1 + rw(week),
 #'   generation_time = distspec::Gamma(mean = 4, sd = 3, max = 15),
+#'   data = enw_example("preprocessed")
+#' )
+#'
+#' # A renewal process with an uncertain generation time
+#' enw_expectation(
+#'   r = ~ 1 + rw(week),
+#'   generation_time = distspec::LogNormal(
+#'     meanlog = distspec::Normal(1.6, 0.05),
+#'     sdlog = distspec::Normal(0.4, 0.05), max = 15
+#'   ),
 #'   data = enw_example("preprocessed")
 #' )
 enw_expectation <- function(r = ~ 0 + (1 | day:.group), generation_time = 1,
@@ -999,12 +1155,12 @@ enw_expectation <- function(r = ~ 0 + (1 | day:.group), generation_time = 1,
       rep("expr_lelatent_int", length(seed_obs)),
       "expr_arima_sigma", "expr_arima_pacf",
       "expr_gp_rho", "expr_gp_alpha",
-      "expr_gt_mean", "expr_gt_sd",
+      "expr_gt_par1", "expr_gt_par2",
       rep("expr_pop", groups),
       "expl_beta_sd",
       "expl_arima_sigma", "expl_arima_pacf",
       "expl_gp_rho", "expl_gp_alpha",
-      "expl_lrd_mean", "expl_lrd_sd"
+      "expl_lrd_par1", "expl_lrd_par2"
     ),
     dimension = c(
       1, 1, seq_along(seed_obs), 1, 1, 1, 1, 1, 1, seq_len(groups),
@@ -1024,17 +1180,7 @@ enw_expectation <- function(r = ~ 0 + (1 | day:.group), generation_time = 1,
       .arima_pacf_prior_description("log growth rate"),
       .gp_rho_prior_description("log growth rate"),
       .gp_alpha_prior_description("log growth rate"),
-      paste(
-        "Prior location (mean, or meanlog for the lognormal family) for the",
-        "uncertain generation time distribution; only used when",
-        "generation_time is enw_uncertain()"
-      ),
-      paste(
-        "Prior scale (sd, or sdlog for the lognormal family) for the",
-        "uncertain generation time distribution; only used when",
-        "generation_time is enw_uncertain() with a distribution that has a",
-        "scale parameter"
-      ),
+      gt$description,
       rep(
         paste(
           "Initial susceptible population (per group) for the",
@@ -1051,28 +1197,18 @@ enw_expectation <- function(r = ~ 0 + (1 | day:.group), generation_time = 1,
       .arima_pacf_prior_description("log latent-to-obs proportion"),
       .gp_rho_prior_description("log latent-to-obs proportion"),
       .gp_alpha_prior_description("log latent-to-obs proportion"),
-      paste(
-        "Prior location (mean, or meanlog for the lognormal family) for the",
-        "uncertain latent reporting delay distribution; only used when",
-        "latent_reporting_delay is enw_uncertain()"
-      ),
-      paste(
-        "Prior scale (sd, or sdlog for the lognormal family) for the",
-        "uncertain latent reporting delay distribution; only used when",
-        "latent_reporting_delay is enw_uncertain() with a distribution that",
-        "has a scale parameter"
-      )
+      lrd$description
     ),
     distribution = c(
       "Normal", "Zero truncated normal", rep("Normal", length(seed_obs)),
       "Zero truncated normal", "Uniform",
       "Log normal", "Zero truncated normal",
-      "Normal", "Zero truncated normal",
+      gt$distribution,
       rep("Log normal", groups),
       "Zero truncated normal",
       "Zero truncated normal", "Uniform",
       "Log normal", "Zero truncated normal",
-      "Normal", "Zero truncated normal"
+      lrd$distribution
     ),
     prior = c(
       list(
@@ -1084,10 +1220,9 @@ enw_expectation <- function(r = ~ 0 + (1 | day:.group), generation_time = 1,
         .arima_sigma_prior(),
         .arima_pacf_prior(),
         .gp_rho_prior(),
-        .gp_alpha_prior(),
-        distspec::Normal(mean = gt$mean_p[1], sd = gt$mean_p[2]),
-        distspec::Normal(mean = gt$sd_p[1], sd = gt$sd_p[2])
+        .gp_alpha_prior()
       ),
+      gt$prior,
       purrr::map(
         pop_medianlog,
         function(medianlog) {
@@ -1099,10 +1234,9 @@ enw_expectation <- function(r = ~ 0 + (1 | day:.group), generation_time = 1,
         .arima_sigma_prior(),
         .arima_pacf_prior(),
         .gp_rho_prior(),
-        .gp_alpha_prior(),
-        distspec::Normal(mean = lrd$mean_p[1], sd = lrd$mean_p[2]),
-        distspec::Normal(mean = lrd$sd_p[1], sd = lrd$sd_p[2])
-      )
+        .gp_alpha_prior()
+      ),
+      lrd$prior
     )
   )
   out$inits <- .expectation_inits

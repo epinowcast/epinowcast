@@ -29,7 +29,7 @@ test_that(
 
     # Uncertain path: rebuild the CSR weights from the PMF using the index map
     # (the in-model mechanism), reusing the fixed pattern's v / u.
-    w_idx <- epinowcast:::.conv_pmf_index_map(rd_n, ft)
+    w_idx <- .conv_pmf_index_map(rd_n, ft)
     uncertain_w <- pmf[w_idx]
     uncertain_out <- log_expected_obs_from_latent(
       list(latent), rd_n, uncertain_w, r_sparse$v, r_sparse$u, t, 1L, prop
@@ -60,7 +60,7 @@ test_that(
     ft <- 14L
     pmf <- c(0.4, 0.35, 0.25, 0, 0)
 
-    w_idx <- epinowcast:::.conv_pmf_index_map(rd_n, ft)
+    w_idx <- .conv_pmf_index_map(rd_n, ft)
     pattern <- convolution_matrix(
       rep(1 / rd_n, rd_n), ft,
       include_partial = FALSE
