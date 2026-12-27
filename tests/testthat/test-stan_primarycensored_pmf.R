@@ -171,9 +171,11 @@ test_that("The model gradient is finite for short delays (#939)", {
       if (delay[["dist"]] > 1) {
         init$refp_sd_int <- array(delay[["sigma"]])
       }
+      # Finite differences are dominated by rounding error this far into the
+      # tail, so `error` is set high and only finiteness is checked
       utils::capture.output(
         fit <- suppressMessages(model$diagnose( # nolint: implicit_assignment_linter
-          data = prepared$data[[1]], init = list(init), seed = 1
+          data = prepared$data[[1]], init = list(init), seed = 1, error = 1e10
         ))
       )
       expect_true(is.finite(fit$lp()))
