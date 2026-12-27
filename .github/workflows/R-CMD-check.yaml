@@ -61,7 +61,7 @@ jobs:
           http-user-agent: ${{ matrix.config.http-user-agent }}
           use-public-rspm: true
           rtools-version: ${{ matrix.config.rtools }}
-          extra-repositories: "https://stan-dev.r-universe.dev"
+          extra-repositories: "https://stan-dev.r-universe.dev https://seantalts.r-universe.dev"
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
