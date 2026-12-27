@@ -10,6 +10,8 @@
 - `enw_expectation()` now counts the seeding period and latent reporting delay in timesteps rather than days.
   Weekly models with a generation time longer than one week failed before this.
   See #938 by @seabbs.
+- Parametric reference delays that are short relative to the maximum delay no longer give `NaN` probabilities and hazards at long delays.
+  See #939 by @seabbs.
 
 ## Documentation
 
