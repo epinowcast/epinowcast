@@ -53,6 +53,7 @@
 #'
 #' @return An object of class `epinowcast` containing the simulated generated
 #' quantities, compatible with [summary.epinowcast()] and [plot.epinowcast()].
+#' Errors if the simulation fails or if any simulated count is `NaN`.
 #'
 #' @family simulate
 #' @family modeltools
@@ -151,9 +152,46 @@ enw_simulate <- function(data, growth_rate,
     threads_per_chain = 1, init = function() init_values, ...
   )
 
+  .check_simulation(gq)
+
   out <- data.table::copy(prepared)
   out$fit <- list(gq)
   out[]
+}
+
+#' Check that a simulation ran and produced valid counts
+#'
+#' `cmdstanr` only warns when a chain fails, and an error in the generated
+#' quantities leaves `NaN` draws without a failed return code.
+#'
+#' @param fit The `cmdstanr` fit object returned by the simulation.
+#'
+#' @return `fit`, invisibly. Errors if the run failed or if any simulated
+#' count is missing.
+#'
+#' @keywords internal
+#' @importFrom cli cli_abort
+.check_simulation <- function(fit) {
+  if (!all(fit$return_codes() %in% 0)) {
+    cli::cli_abort(c(
+      "The simulation failed.",
+      i = "See the CmdStan output above. A common cause is an element of
+      {.arg parameters} with the wrong length."
+    ))
+  }
+  counts <- intersect(
+    c("pp_obs", "pp_miss_ref", "pp_inf_obs"), fit$metadata()$stan_variables
+  )
+  if (length(counts) > 0 &&
+    anyNA(fit$draws(variables = counts, format = "draws_matrix"))) {
+    cli::cli_abort(c(
+      "The simulated counts contain missing or NaN values.",
+      i = "See the CmdStan output above. A common cause is a growth rate or
+      delay in {.arg parameters} that gives expected counts that are too
+      large to simulate."
+    ))
+  }
+  invisible(fit)
 }
 
 #' Map original-scale intercept init values to their centred parameters
