@@ -35,7 +35,10 @@ rate otherwise (see \code{\link[=enw_expectation]{enw_expectation()}}).}
 model parameter (for example \code{list(refp_mean_int = 1.5, sqrt_phi = 0.5)}).
 These are merged over the model's prior-based initialisation (as used by
 \code{\link[=epinowcast]{epinowcast()}}), so any parameter not supplied is initialised from its prior
-rather than from \code{cmdstanr}'s default.}
+rather than from \code{cmdstanr}'s default. A scale (for example
+\code{refp_arima_sigma}) can be set to 0 to switch its variation off. Intercepts
+(for example \code{refp_mean_int}) are on their original scale, which is the
+value when all covariates are 0 and before any random walk step.}
 
 \item{reference}{The reference date indexed reporting process model
 specification as defined using \code{\link[=enw_reference]{enw_reference()}}.}
@@ -79,6 +82,7 @@ be used but currently require the supplied \code{model} to be adapted.}
 \value{
 An object of class \code{epinowcast} containing the simulated generated
 quantities, compatible with \code{\link[=summary.epinowcast]{summary.epinowcast()}} and \code{\link[=plot.epinowcast]{plot.epinowcast()}}.
+Errors if the simulation fails or if any simulated count is \code{NaN}.
 }
 \description{
 \ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#experimental}{\figure{lifecycle-experimental.svg}{options: alt='[Experimental]'}}}{\strong{[Experimental]}}
@@ -108,7 +112,8 @@ The modules supplied (\code{reference}, \code{report}, \code{expectation}, \code
 be fully specified and define the structure of the simulation, exactly as
 for \code{\link[=epinowcast]{epinowcast()}}. A preprocessed \code{data} object (see
 \code{\link[=enw_preprocess_data]{enw_preprocess_data()}}) defines the dates, groups, and maximum delay to
-simulate over.
+simulate over. Its counts are not used to simulate, but summaries still
+show them in the \code{confirm} column.
 }
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}

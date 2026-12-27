@@ -2,7 +2,7 @@
 % Please edit documentation in R/simulate.R
 \name{.map_centred_intercepts}
 \alias{.map_centred_intercepts}
-\title{Map original-scale intercept init values to their centred parameters}
+\title{Rename intercept init values to the sampled parameters}
 \usage{
 .map_centred_intercepts(init)
 }
@@ -10,14 +10,14 @@
 \item{init}{A named list of init values.}
 }
 \value{
-The init list with original-scale intercept names mapped to their
-centred \verb{<prefix>_int_c} equivalents.
+The init list with \verb{<prefix>_int} entries renamed to
+\verb{<prefix>_int_c}.
 }
 \description{
-The module intercepts are sampled on a centred scale
-(\verb{<prefix>_int_c}); the original-scale \verb{<prefix>_int} is a recovered
-transformed parameter that the sampler ignores as an init. This rewrites
-any original-scale intercept entries in an init list to the centred
-parameter name so that fixing them takes effect.
+The module intercepts are sampled as \verb{<prefix>_int_c}. \verb{<prefix>_int} is a
+transformed parameter that the sampler ignores as an init. This renames
+intercept entries in an init list so that fixing them takes effect. The
+values stay on their original scale, so the model must be run with
+\code{simulate = 1}.
 }
 \keyword{internal}
