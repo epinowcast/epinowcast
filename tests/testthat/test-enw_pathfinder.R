@@ -15,3 +15,12 @@ test_that("enw_pathfinder() uses the thread argument of the model method", {
   expect_identical(fit(new), list(threads = 2, num_threads = NULL))
   expect_identical(fit(old), list(num_threads = 2))
 })
+
+test_that("enw_pathfinder() keeps a thread argument passed directly", {
+  model <- list(pathfinder = function(data, init, threads = NULL) threads)
+  out <- enw_pathfinder(
+    list(),
+    model = model, diagnostics = FALSE, threads = 4
+  )
+  expect_identical(out$fit[[1]], 4)
+})

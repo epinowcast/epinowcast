@@ -520,11 +520,13 @@ enw_pathfinder <- function(data, model = epinowcast::enw_model(),
     )
   }
   dot_args <- list(...)
-  # cmdstanr 1.0.0 renamed `num_threads` to `threads`
-  threads_arg <- intersect(
-    c("threads", "num_threads"), names(formals(model$pathfinder))
-  )[1]
-  dot_args[[threads_arg]] <- dot_args$threads_per_chain
+  if (!is.null(dot_args$threads_per_chain)) {
+    # cmdstanr 1.0.0 renamed `num_threads` to `threads`
+    threads_arg <- intersect(
+      c("threads", "num_threads"), names(formals(model$pathfinder))
+    )[1]
+    dot_args[[threads_arg]] <- dot_args$threads_per_chain
+  }
   dot_args$threads_per_chain <- NULL
   dot_args$init <- init
   fit <- do.call(model$pathfinder, c(list(data), dot_args))
