@@ -50,14 +50,14 @@ enw_reference_by_report <- function(missing_reference, reps_with_complete_refs,
     metareference,
     select = "date", group = TRUE
   )
-  setnames(miss_lk, "date", "reference_date")
+  data.table::setnames(miss_lk, "date", "reference_date")
 
   miss_lk <- miss_lk[,
     .(delay = 0:(max_delay - 1)),
     by = c("reference_date", ".group")
   ]
   miss_lk[, report_date := reference_date + delay]
-  setkeyv(miss_lk, c(".group", "reference_date", "report_date"))
+  data.table::setkeyv(miss_lk, c(".group", "reference_date", "report_date"))
 
   # Assign an index (this should link with the in model index)
   miss_lk[, .id := seq_len(.N)]
@@ -67,12 +67,12 @@ enw_reference_by_report <- function(missing_reference, reps_with_complete_refs,
     reps_with_complete_refs,
     on = c("report_date", ".group")
   ]
-  setkeyv(
+  data.table::setkeyv(
     complete_miss_lk, c(".group", "report_date", "reference_date")
   )
 
   # Make wide format
-  refs_by_report <- dcast(
+  refs_by_report <- data.table::dcast(
     complete_miss_lk[, .(report_date, .id, delay)], report_date ~ delay,
     value.var = ".id"
   )
@@ -85,7 +85,7 @@ enw_reference_by_report <- function(missing_reference, reps_with_complete_refs,
 #' @return A matrix with each column being a group and each row a reference date
 #' @family modelmodulehelpers
 latest_obs_as_matrix <- function(latest) {
-  latest_matrix <- dcast(
+  latest_matrix <- data.table::dcast(
     latest, reference_date ~ .group,
     value.var = "confirm"
   )
@@ -144,7 +144,7 @@ delay_only_total <- function(data, delay_only) {
     return(integer(0))
   }
   latest <- coerce_dt(data$latest[[1]], group = TRUE)
-  setkeyv(latest, c(".group", "reference_date"))
+  data.table::setkeyv(latest, c(".group", "reference_date"))
   totals <- latest$confirm
   totals[!is.finite(totals) | totals < 0] <- 0
   as.integer(round(totals))
@@ -185,13 +185,13 @@ delay_only_total <- function(data, delay_only) {
 convolution_matrix <- function(dist, t, include_partial = FALSE) {
   if (is.list(dist)) {
     if (length(dist) != t) {
-      cli_abort(
+      cli::cli_abort(
         "`length(dist)` must equal `t` or be the same for all t (i.e. length 1)"
       )
     }
     ldist <- lengths(dist)
     if (!all(ldist == ldist[1])) {
-      cli_abort("dist must be the same length for all t")
+      cli::cli_abort("dist must be the same length for all t")
     }
   } else {
     ldist <- rep(length(dist), t)
@@ -430,7 +430,7 @@ extract_obs_metadata <- function(new_confirm, observation_indicator = NULL) {
   # snap lookup
   snap_lookup <- unique(new_confirm[, .(reference_date, .group)])
   snap_lookup[, s := seq_len(.N)]
-  snap_lookup <- dcast(
+  snap_lookup <- data.table::dcast(
     snap_lookup, reference_date ~ .group,
     value.var = "s"
   )
@@ -481,16 +481,16 @@ extract_obs_metadata <- function(new_confirm, observation_indicator = NULL) {
 #' metadata[, report := as.integer(format(report_date, "%d") == "01")]
 #' }
 enw_structural_reporting_metadata <- function(pobs) {
-  metadata <- copy(pobs$metareference[[1]])
+  metadata <- data.table::copy(pobs$metareference[[1]])
   metadata[, key := 1]
   metadata <- metadata[, .(key, .group, date)]
 
-  delay_data <- copy(pobs$metadelay[[1]])
+  delay_data <- data.table::copy(pobs$metadelay[[1]])
   delay_data[, key := 1]
 
   metadata <- metadata[delay_data, on = "key", allow.cartesian = TRUE]
   metadata <- metadata[, .(.group, date, report_date = date + delay)]
-  setorder(metadata, .group, date, report_date)
+  data.table::setorder(metadata, .group, date, report_date)
 
   metadata[]
 }
