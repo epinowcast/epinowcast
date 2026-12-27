@@ -110,3 +110,74 @@ test_that(
     expect_error(discretised_pcens_logit_hazard(1, 0.5, 10, 4, 1))
   }
 )
+
+# Delays that are short relative to the maximum delay, so that the CDF reaches
+# 1 (up to rounding) well before the maximum delay (#939)
+short_delays <- list(
+  c(mu = 0, sigma = 0.5, dist = 1),
+  c(mu = -2, sigma = 0.5, dist = 1),
+  c(mu = log(2), sigma = 0.3, dist = 2),
+  c(mu = 0, sigma = 0.05, dist = 2),
+  c(mu = log(1.5), sigma = 1, dist = 3),
+  c(mu = log(4), sigma = 3, dist = 3)
+)
+
+test_that(
+  "discretised_pcens_logit_hazard() is finite for short delays (#939)",
+  {
+    for (delay in short_delays) {
+      for (dmax in c(20, 56, 120)) {
+        pmf <- pcens_reference_pmf(delay[1], delay[2], dmax, delay[3])
+        lp <- discretised_pcens_logit_hazard(
+          delay[1], delay[2], dmax, delay[3], 1
+        )
+        lh <- discretised_pcens_logit_hazard(
+          delay[1], delay[2], dmax, delay[3], 0
+        )
+        lp_from_lh <- hazard_to_log_prob(plogis(lh), dmax)
+        expect_false(anyNA(lp))
+        expect_false(anyNA(lh))
+        # Every delay after the first with any mass keeps some mass
+        tail_delays <- seq(which(pmf > 1e-6)[1], dmax)
+        expect_true(all(is.finite(lp[tail_delays])))
+        expect_true(all(is.finite(lp_from_lh[tail_delays])))
+        expect_equal(exp(lp), pmf, tolerance = 1e-6)
+        expect_equal(exp(lp_from_lh), pmf, tolerance = 1e-6)
+      }
+    }
+  }
+)
+
+test_that("The model gradient is finite for short delays (#939)", {
+  skip_if_not(on_ci())
+  pobs <- enw_example("preprocessed")
+  capture <- function(data, init, ...) {
+    data.table::data.table(data = list(data), init = list(init))
+  }
+  for (report in list(~1, ~ (1 | day_of_week))) {
+    for (delay in short_delays) {
+      dist <- c("exponential", "lognormal", "gamma")[delay[["dist"]]]
+      prepared <- suppressMessages(epinowcast(
+        pobs,
+        reference = enw_reference(~1, distribution = dist, data = pobs),
+        report = enw_report(report, data = pobs),
+        expectation = enw_expectation(~1, data = pobs),
+        fit = enw_fit_opts(sampler = capture),
+        model = NULL
+      ))
+      init <- prepared$init[[1]]()
+      init$refp_mean_int <- NULL
+      init$refp_mean_int_c <- array(delay[["mu"]])
+      if (delay[["dist"]] > 1) {
+        init$refp_sd_int <- array(delay[["sigma"]])
+      }
+      utils::capture.output(
+        fit <- suppressMessages(model$diagnose( # nolint: implicit_assignment_linter
+          data = prepared$data[[1]], init = list(init), seed = 1
+        ))
+      )
+      expect_true(is.finite(fit$lp()))
+      expect_true(all(is.finite(fit$gradients()$model)))
+    }
+  }
+})
