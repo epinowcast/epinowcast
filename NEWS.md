@@ -7,9 +7,6 @@
   For the periodic kernel, the sine coefficient at the same fundamental frequency is centred the same way.
   Every other spectral coefficient is unchanged, and an integrated (`d >= 1`) `gp()` term is unaffected.
   Ported from epiforecasts/EpiNow2#1549.
-- `gp()` gains opt-in automatic sizing of the Hilbert-space approximation: passing `basis_prop = NULL` and/or `boundary_scale = NULL` chooses them from a reference length-scale prior (new `ls_meanlog`/`ls_sdlog` arguments, defaulting to the log-normal prior every module already ships for its length scale) using the relationships of Riutort-Mayol et al. (2023).
-  `basis_prop`/`boundary_scale` still default to the previous fixed `0.2`/`1.5`, so this is opt-in and existing `gp()` terms are unaffected unless they explicitly pass `NULL`.
-  Ported from epiforecasts/EpiNow2#1562; unlike there, this does not include a post-fit warning when the posterior length scale falls outside the range the chosen settings represent accurately.
 
 # epinowcast 0.8.0
 

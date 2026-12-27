@@ -66,6 +66,7 @@ Vehtari
 Vscode
 WardBrian
 Wolffram
+adaptDelta
 adrian
 ae
 allcontributors
@@ -117,6 +118,7 @@ hannah
 infty
 int
 iter
+iters
 jamesmbaazam
 jbracher
 jessalynnsebastian
@@ -143,11 +145,13 @@ mathbb
 mathbf
 mathcal
 mathrm
-meanlog
+maxTree
 medewitt
 micahwiesner
 mis
 miscalibration
+modelData
+modelParams
 modeldesign
 modeled
 modeling
@@ -156,7 +160,6 @@ modelmodules
 modeltools
 modelvalidation
 natemcintosh
-ne
 negbin
 ness
 nicholasdavies
@@ -185,6 +188,7 @@ pkgdown
 pkgdown's
 pmatrix
 poisson
+posteriorPreds
 postprocess
 postprocessing
 pratikunterwegs
@@ -205,11 +209,12 @@ rhat
 rumackaaron
 runtimes
 rw
+samplerParams
 sbfnk
 sd
-sdlog
 se
 seabbs
+settingPriors
 sim
 sl
 sobolova

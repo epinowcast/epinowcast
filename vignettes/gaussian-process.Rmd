@@ -57,7 +57,7 @@ Add a term to any module's formula with `gp()`:
 - `gp(time, by)` — an independent realisation per level of `by`, sharing the length scale and magnitude.
 - `gp(time, d = 1)` — an integrated (non-stationary) process (see [Differencing order](#differencing)).
 - `gp(time, kernel = "se")` — a different kernel (see [Kernels](#kernels)).
-- `gp(time, basis_prop = 0.3)` — a fixed proportion of basis functions rather than the automatic default (see [Automatic approximation sizing](#sizing)), trading speed for approximation accuracy.
+- `gp(time, basis_prop = 0.3)` — more basis functions, trading speed for approximation accuracy.
 
 `time` is the column the process evolves over, and the optional `by` gives each group its own realisation under shared hyperparameters.
 The [latent processes vignette](latent-processes.html) works through `gp()` on the growth rate and compares it to `rw()`, `arima()`, and lme4-style random effects; the [Priors](#priors) section below covers tuning their regularisation.
@@ -137,23 +137,6 @@ The `kernel` argument selects among the following special cases.
 
 The smoother kernels (squared exponential, higher Matérn order) place less power at high frequencies, so their spectral densities decay faster and the approximation needs fewer basis functions for a given accuracy.
 
-# Automatic approximation sizing {#sizing}
-
-`basis_prop` and `boundary_scale` default to `NULL`, in which case `gp()` chooses them automatically using the relationships of Riutort-Mayol et al. [@approxGP, Section 4.3.1]: the boundary factor $L$ from the 95% quantile of a reference length-scale prior (longer length scales need a wider boundary) and the number of basis functions $m$ from its 5% quantile, once $L$ is fixed (shorter length scales need more basis functions).
-This targets accurate approximation over the range of length scales the prior places most of its weight on, rather than the fixed `basis_prop = 0.2`, `boundary_scale = 1.5` every module used before.
-
-The reference length-scale prior is controlled by `gp()`'s `ls_meanlog`/`ls_sdlog` arguments, defaulting to `log(3)`/`0.5` — the same log-normal prior every module ships by default for its length scale (for example `expr_gp_rho`; see [Priors](#priors)).
-If you override that prior through the module's `priors` argument or [enw_replace_priors()], set `ls_meanlog`/`ls_sdlog` to match so the automatic sizing stays tuned to the prior you are actually using; `gp()` has no way to read the prior back once it has been overridden.
-The periodic kernel keeps the fixed `basis_prop = 0.2` default unconditionally: it has no boundary to choose, and Riutort-Mayol et al. do not give sizing relationships for it.
-
-Set `basis_prop` and/or `boundary_scale` explicitly to opt out and recover the previous fixed behaviour, or to tune the approximation directly rather than through the length-scale prior:
-
-```r
-gp(time, basis_prop = 0.2, boundary_scale = 1.5)
-```
-
-`epinowcast` does not (yet) warn after fitting when the posterior length scale falls outside the range the chosen settings represent accurately; this is left as a follow-up.
-
 # Group structure: dependent vs independent
 
 When `by` is supplied each group has its own column of standard-normal spectral weights $\eta_{\cdot, g}$, but the length scale $\rho$ and magnitude $\alpha$ are shared across groups.
@@ -231,7 +214,7 @@ Putting a `gp()` term on the reference delay mean, for instance, models a report
 
 - One Gaussian process term per formula. The R side aborts if multiple are supplied.
 - Grouped series share the length scale and magnitude across groups, and `gp()` does not take a `type` argument.
-- The approximation accuracy is controlled by `basis_prop` and `boundary_scale`; too few basis functions oversmooth short-length-scale structure, while too many slow the fit. By default both are chosen automatically from the length-scale prior (see [Automatic approximation sizing](#sizing)); set them explicitly to tune the approximation directly.
+- The approximation accuracy is controlled by `basis_prop`; too few basis functions oversmooth short-length-scale structure, while too many slow the fit. The `EpiNow2` default of $b = 0.2$ is a reasonable starting point but may need raising for processes with fast variation.
 - When the parametric reference standard deviation is modelled (`model_refp > 1`), it shares the Gaussian process basis, length scale, and spectral weights of the mean but carries an independent magnitude (`refp_gp_sd_alpha`). The two latent processes are therefore perfectly correlated up to that magnitude rather than driven by separate weights.
 
 # References

@@ -88,7 +88,7 @@ enw_manual_formula <- function(data, fixed = NULL, random = NULL,
 #' @examples
 #' epinowcast:::as_string_formula(~ 1 + age_group)
 as_string_formula <- function(formula) {
-  form <- deparse1(formula, collapse = " ")
+  form <- paste(deparse(formula), collapse = " ")
   form <- gsub("\\s+", " ", form, perl = FALSE)
   form
 }
@@ -592,62 +592,23 @@ arma <- function(time, by, p = 1, q = 1) {
 #' (Matern 5/2), `"ou"` (Ornstein-Uhlenbeck, equivalent to Matern
 #' 1/2), `"se"` (squared exponential), or `"periodic"`.
 #'
-#' @param basis_prop Numeric in `(0, 1]`, or `NULL`. Proportion of time
-#' points to use as basis functions, controlling the accuracy-speed
-#' trade-off of the reduced-rank approximation. Defaults to `0.2`. The
-#' number of basis functions is `ceiling(basis_prop * T)`. Set to `NULL`
-#' to choose it automatically instead, from `ls_meanlog`/`ls_sdlog` and
-#' `boundary_scale` (see Details); this is opt-in, not the default,
-#' because it ties the number of basis functions to the *absolute*
-#' scale of `time` and the reference length-scale prior, which can
-#' choose a very large basis when `time` has few distinct values
-#' relative to that prior (see Details). Ignored (fixed at `0.2`) for
-#' `kernel = "periodic"`, which the automatic selection does not cover.
+#' @param basis_prop Numeric in `(0, 1]`. Proportion of time points to
+#' use as basis functions, controlling the accuracy-speed trade-off of
+#' the reduced-rank approximation. Defaults to `0.2` (the `EpiNow2`
+#' default). The number of basis functions is
+#' `ceiling(basis_prop * T)`.
 #'
-#' @param boundary_scale Numeric, or `NULL`. Boundary factor `L` of the
-#' Hilbert-space approximation; the process is approximated on the
-#' interval scaled by this factor. Defaults to `1.5`. Set to `NULL` to
-#' choose it automatically instead, from `ls_meanlog`/`ls_sdlog` (see
-#' Details; the same opt-in caveat as `basis_prop` applies). Has no
-#' effect when `kernel = "periodic"`, which uses a fundamental-frequency
-#' basis rather than the boundary-scaled basis.
-#'
-#' @param ls_meanlog,ls_sdlog Numerics, defaulting to `log(3)` and
-#' `0.5`. The meanlog/sdlog of a log-normal reference length-scale
-#' distribution, used only to choose `basis_prop`/`boundary_scale`
-#' automatically when either is `NULL` (see Details); otherwise unused.
-#' These default to the same log-normal length-scale prior every
-#' module ships by default (for example `expr_gp_rho`), but that prior
-#' is specified *on the scale of the module* (for example the log
-#' growth rate) while `ls_meanlog`/`ls_sdlog` are on the scale of
-#' `time` itself, which need not match; set them to a value meaningful
-#' for `time`'s own units and range, and check the `$M` of the resulting
-#' `construct_gp()` specification before relying on the automatic choice.
-#'
-#' @details
-#' When `basis_prop` and/or `boundary_scale` are `NULL`, they are
-#' chosen from the 5%/95% quantiles of the `ls_meanlog`/`ls_sdlog`
-#' length-scale prior using the relationships of Riutort-Mayol et al.
-#' (2023, Section 4.3.1): the boundary factor from the upper quantile
-#' (longer length scales need a wider boundary) and the number of basis
-#' functions from the lower quantile (shorter length scales need more
-#' basis functions), capped at one basis function per free time point.
-#' This is a one-shot, prior-based approximation of that paper's own
-#' iterative, posterior-based procedure, and depends on `time`'s
-#' absolute scale: a reference length scale that is short relative to
-#' the span of `time` chooses a large, possibly capped, basis. This is
-#' opt-in, not the default (see `basis_prop`), because tested against
-#' this package's typical `gp()` usage (few distinct `time` values
-#' against the default reference prior) it produced far more basis
-#' functions than time points and degraded sampling. This package
-#' does not (yet) warn post-fit when the posterior length scale falls
-#' outside the range the chosen settings represent accurately.
+#' @param boundary_scale Numeric, defaults to `1.5`. Boundary factor
+#' `L` of the Hilbert-space approximation; the process is approximated
+#' on the interval scaled by this factor. This has no effect when
+#' `kernel = "periodic"`, which uses a fundamental-frequency basis
+#' rather than the boundary-scaled basis.
 #'
 #' @return A list of class `enw_gp_term` describing the Gaussian
 #' process term, interpretable by [construct_gp()].
 #' @export
 #' @importFrom cli cli_abort
-#' @importFrom rlang arg_match %||%
+#' @importFrom rlang arg_match
 #' @family formulatools
 #' @examples
 #' gp(time)
@@ -656,8 +617,7 @@ arma <- function(time, by, p = 1, q = 1) {
 #' gp(time, d = 1)
 gp <- function(time, by, d = 0, kernel = c(
                  "matern32", "matern52", "ou", "se", "periodic"
-               ), basis_prop = 0.2, boundary_scale = 1.5,
-               ls_meanlog = log(3), ls_sdlog = 0.5) {
+               ), basis_prop = 0.2, boundary_scale = 1.5) {
   if (missing(time)) {
     cli::cli_abort("`time` must be present")
   }
@@ -667,14 +627,9 @@ gp <- function(time, by, d = 0, kernel = c(
   # `d` shares the non-negative-integer validation with arima()'s orders.
   .check_arima_order(d, "d")
   .check_gp_basis_prop(basis_prop)
-  .check_gp_boundary_scale(boundary_scale)
-  if (!is.numeric(ls_meanlog) || length(ls_meanlog) != 1L ||
-    !is.finite(ls_meanlog)) {
-    cli_abort("`ls_meanlog` must be a finite numeric scalar.")
-  }
-  if (!is.numeric(ls_sdlog) || length(ls_sdlog) != 1L ||
-    !is.finite(ls_sdlog) || ls_sdlog <= 0) {
-    cli_abort("`ls_sdlog` must be a positive numeric scalar.")
+  if (!is.numeric(boundary_scale) || length(boundary_scale) != 1L ||
+    !is.finite(boundary_scale) || boundary_scale <= 0) {
+    cli::cli_abort("`boundary_scale` must be a positive numeric scalar.")
   }
   # Map the user-facing kernel name to the Stan-side gp_type / nu that
   # the EpiNow2-derived `update_gp()` switch expects. gp_type: 0 = SE,
@@ -693,40 +648,18 @@ gp <- function(time, by, d = 0, kernel = c(
   out <- list(
     time = time, by = by, kernel = kernel,
     gp_type = gp_type, nu = nu, d = as.integer(d),
-    basis_prop = basis_prop, boundary_scale = boundary_scale,
-    ls_meanlog = ls_meanlog, ls_sdlog = ls_sdlog
+    basis_prop = basis_prop, boundary_scale = boundary_scale
   )
   class(out) <- "enw_gp_term"
   out
 }
 
-# Internal helper: validate that the GP `basis_prop` is `NULL` (automatic)
-# or a numeric scalar in (0, 1].
+# Internal helper: validate that the GP `basis_prop` is a numeric scalar
+# in (0, 1].
 .check_gp_basis_prop <- function(value) {
-  if (is.null(value)) {
-    return(invisible(NULL))
-  }
   if (!is.numeric(value) || length(value) != 1L || is.na(value) ||
     !is.finite(value) || value <= 0 || value > 1) {
-    cli_abort(
-      "`basis_prop` must be `NULL` (automatic) or a numeric scalar in (0, 1]."
-    )
-  }
-  invisible(NULL)
-}
-
-# Internal helper: validate that the GP `boundary_scale` is `NULL`
-# (automatic) or a positive numeric scalar.
-.check_gp_boundary_scale <- function(value) {
-  if (is.null(value)) {
-    return(invisible(NULL))
-  }
-  if (!is.numeric(value) || length(value) != 1L ||
-    !is.finite(value) || value <= 0) {
-    cli_abort(paste0(
-      "`boundary_scale` must be `NULL` (automatic) or a positive ",
-      "numeric scalar."
-    ))
+    cli::cli_abort("`basis_prop` must be a numeric scalar in (0, 1].")
   }
   invisible(NULL)
 }
@@ -899,71 +832,6 @@ construct_arima <- function(arima, data) {
   )
 }
 
-# Internal helper: constants linking the length scale to the approximate
-# GP settings, from Riutort-Mayol et al. (2023, Section 4.3.1). With
-# half-range S, boundary factor c and m basis functions, length scales l
-# are approximated accurately when `m >= m_factor * c * S / l` and
-# `c >= c_factor * l / S` (with `c >= 1.2`). The Matern 3/2 constants are
-# used for the Ornstein-Uhlenbeck kernel (Matern 1/2), as the paper does
-# not cover it and these are the more conservative published values.
-# Returns `NULL` for the periodic kernel, which has no boundary.
-.gp_approx_constants <- function(kernel, nu) {
-  if (kernel == "periodic") {
-    return(NULL)
-  }
-  if (kernel == "se") {
-    list(m_factor = 1.75, c_factor = 3.2)
-  } else if (isTRUE(nu == 2.5)) {
-    list(m_factor = 2.65, c_factor = 4.1)
-  } else {
-    list(m_factor = 3.42, c_factor = 4.5)
-  }
-}
-
-# Internal helper: half-range (in time-point units) of n equally spaced
-# time points, with a minimum of 0.5.
-.gp_half_range <- function(n) {
-  max(n - 1, 1) / 2
-}
-
-# Internal helper: choose the boundary factor L and number of basis
-# functions M. Settings left NULL in `gp` are chosen from the
-# `ls_meanlog`/`ls_sdlog` reference length-scale prior via
-# `.gp_approx_constants()`: the boundary factor from the upper (95%)
-# prior quantile (longer length scales need a wider boundary), and the
-# number of basis functions from the lower (5%) prior quantile (shorter
-# length scales need more basis functions), once the boundary is fixed,
-# capped at one basis function per free time point. The periodic kernel
-# keeps the fixed `basis_prop = 0.2` default and has no boundary factor
-# to choose.
-.gp_basis_settings <- function(gp, n) {
-  S <- .gp_half_range(n)
-  L <- gp$boundary_scale
-  basis_prop <- gp$basis_prop
-  constants <- .gp_approx_constants(gp$kernel, gp$nu)
-  if (is.null(constants)) {
-    L <- L %||% 1.5
-    basis_prop <- basis_prop %||% 0.2
-  }
-  if (is.null(L) || is.null(basis_prop)) {
-    ls_quantiles <- stats::qlnorm(
-      c(0.05, 0.95), gp$ls_meanlog, gp$ls_sdlog
-    )
-  }
-  if (is.null(L)) {
-    L <- max(1.2, constants$c_factor * ls_quantiles[2] / S)
-  }
-  M <- if (is.null(basis_prop)) {
-    ceiling(constants$m_factor * L * S / ls_quantiles[1])
-  } else {
-    ceiling(basis_prop * n)
-  }
-  # A reference length scale that is short relative to the span of `time`
-  # can otherwise choose more basis functions than there are free time
-  # points, which is never useful for a *reduced*-rank approximation.
-  list(L = L, M = as.integer(max(1, min(M, n))))
-}
-
 #' Hilbert-space basis functions for the approximate Gaussian process
 #'
 #' @description Builds the `T x M` matrix of basis functions used by the
@@ -1045,12 +913,9 @@ construct_gp <- function(gp, data) {
       "least {d + 2} for a `gp()` term with `d = {d}`."
     ))
   }
-  # basis_prop/boundary_scale left NULL in gp() are resolved here from
-  # the length-scale prior (see .gp_basis_settings()); both are always
-  # numeric on the returned spec, whatever gp() itself carries.
-  basis <- .gp_basis_settings(gp, n_free)
+  M <- as.integer(ceiling(gp$basis_prop * n_free))
   PHI <- .gp_basis_matrix(
-    n_free, basis$M, basis$L,
+    n_free, M, gp$boundary_scale,
     is_periodic = gp$gp_type == 1L, w0 = 1.0
   )
 
@@ -1062,9 +927,8 @@ construct_gp <- function(gp, data) {
   list(
     time = gp$time, by = gp$by, kernel = gp$kernel,
     gp_type = gp$gp_type, nu = gp$nu, d = d,
-    basis_prop = gp$basis_prop %||% (basis$M / n_free),
-    boundary_scale = basis$L,
-    T = idx$T, G = idx$G, M = basis$M, PHI = PHI,
+    basis_prop = gp$basis_prop, boundary_scale = gp$boundary_scale,
+    T = idx$T, G = idx$G, M = M, PHI = PHI,
     time_idx = idx$time_idx, group_idx = idx$group_idx,
     time_vals = idx$time_vals, group_levels = idx$group_levels,
     name = name
