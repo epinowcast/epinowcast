@@ -150,6 +150,7 @@ test_that(
 
 test_that("The model gradient is finite for short delays (#939)", {
   skip_if_not(on_ci())
+  model <- enw_model()
   pobs <- enw_example("preprocessed")
   capture <- function(data, init, ...) {
     data.table::data.table(data = list(data), init = list(init))
