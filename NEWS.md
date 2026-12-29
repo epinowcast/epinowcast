@@ -8,6 +8,11 @@
   Every other spectral coefficient is unchanged, and an integrated (`d >= 1`) `gp()` term is unaffected.
   Ported from epiforecasts/EpiNow2#1549.
 
+## Package
+
+- `enw_stan_to_r()` now works with `cmdstanr` 1.0.0, which dropped the `compile_standalone` argument it relied on.
+- `enw_pathfinder()` no longer gives a deprecation warning with `cmdstanr` 1.0.0, which renamed `num_threads` to `threads`.
+
 # epinowcast 0.8.0
 
 This is the first release of `epinowcast` to CRAN.
