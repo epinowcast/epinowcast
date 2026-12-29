@@ -573,6 +573,46 @@ enw_report <- function(non_parametric = ~0, structural = NULL, data) {
   )
 }
 
+#' Validate cross-group mixing settings and assemble Stan data entries
+#'
+#' Internal helper for [enw_expectation()] that validates the `mixing`
+#' argument and returns the Stan data entries controlling cross-group
+#' coupling of the renewal process. Only used on the renewal path
+#' (`length(generation_time) > 1`); as with `population`, mixing is ignored
+#' (with a warning) for the daily growth rate model.
+#'
+#' @return A named list of Stan data entries (`mixing_use`, `mixing`; the
+#' latter the identity matrix when `mixing` is `NULL` or ignored).
+#'
+#' @inheritParams enw_expectation
+#' @importFrom cli cli_abort cli_warn
+#' @noRd
+.check_expectation_mixing <- function(mixing, generation_time, groups) {
+  identity_matrix <- diag(groups)
+  if (is.null(mixing)) {
+    return(list(mixing_use = 0L, mixing = identity_matrix))
+  }
+  if (
+    !is.numeric(mixing) || !is.matrix(mixing) ||
+      !identical(dim(mixing), c(groups, groups)) || !all(is.finite(mixing))
+  ) {
+    cli_abort(paste(
+      "`mixing` must be `NULL` or a finite numeric {groups} x {groups}",
+      "matrix (one row and column per group), with entry `[k, h]` the",
+      "weight group `k` places on group `h`'s incidence."
+    ))
+  }
+  if (length(generation_time) == 1) {
+    cli_warn(paste(
+      "`mixing` is ignored for the daily growth rate model",
+      "(`generation_time = 1`); a renewal process",
+      "(`length(generation_time) > 1`) is required for cross-group mixing."
+    ))
+    return(list(mixing_use = 0L, mixing = identity_matrix))
+  }
+  list(mixing_use = 1L, mixing = mixing)
+}
+
 #' Expectation model module
 #'
 #' @param r A formula (as implemented in [enw_formula()]) describing
@@ -631,6 +671,17 @@ enw_report <- function(non_parametric = ~0, structural = NULL, data) {
 #' @param population_cv Numeric, defaulting to 0.1. Coefficient of variation of
 #' the LogNormal population prior when `population_uncertain` is `TRUE`.
 #'
+#' @param mixing Optional `groups x groups` numeric matrix coupling the
+#' renewal process across groups (strata). Defaults to `NULL` (groups
+#' independent). Entry `[k, h]` is the weight group `k` places on group `h`'s
+#' generation-time-weighted incidence; the mixed pressure is applied before
+#' `R_t` and before any susceptible-depletion adjustment. Supplying the
+#' identity matrix (`diag(groups)`) reproduces the independent-groups model
+#' exactly. Nothing about `mixing` is checked or normalised beyond being
+#' finite and the right shape: row- or doubly stochastic normalisation, if
+#' wanted, is the caller's responsibility. Only used on the renewal path
+#' (`length(generation_time) > 1`).
+#'
 #' @param ... Additional parameters passed to [enw_add_metaobs_features()]. The
 #' same arguments as passed to `enw_preprocess_data()` should be used here.
 #' @inherit enw_report return
@@ -647,7 +698,7 @@ enw_expectation <- function(r = ~ 0 + (1 | day:.group), generation_time = 1,
                             population_floor = 1,
                             population_uncertain = FALSE,
                             population_cv = 0.1,
-                            data, ...) {
+                            data, mixing = NULL, ...) {
   if (as_string_formula(r) == "~0") {
     cli::cli_abort("An expectation model formula for r must be specified")
   }
@@ -660,6 +711,9 @@ enw_expectation <- function(r = ~ 0 + (1 | day:.group), generation_time = 1,
   pop <- .check_expectation_population(
     population, population_floor, population_uncertain,
     population_cv, generation_time, data$groups[[1]]
+  )
+  mix <- .check_expectation_mixing(
+    mixing, generation_time, data$groups[[1]]
   )
 
   # Set up growth rate features
@@ -691,6 +745,8 @@ enw_expectation <- function(r = ~ 0 + (1 | day:.group), generation_time = 1,
 
   # Susceptible-depletion (population) adjustment data.
   r_list <- c(r_list, .expectation_population_data(pop))
+  # Cross-group mixing data.
+  r_list <- c(r_list, mix)
 
   # Initial prior for seeding observations
   latest_matrix <- latest_obs_as_matrix(data$latest[[1]])

@@ -1,3 +1,17 @@
+# epinowcast 0.8.0.1000
+
+## Model
+
+- Added an optional cross-group (patch) mixing matrix to the renewal expectation model via the new `mixing` argument to `enw_expectation()`.
+  When a `groups x groups` matrix is supplied, each group's generation-time-weighted incidence pressure is redistributed across groups before `R_t` and before any susceptible-depletion adjustment, so a group's force of infection can be driven by other groups' histories while depletion still tracks its own pool.
+  The adjustment is opt-in, applies to the renewal path only, and defaults to no coupling (independent groups).
+  See #924 by @seabbs-bot.
+
+## Package
+
+- `enw_stan_to_r()` now works with `cmdstanr` 1.0.0, which dropped the `compile_standalone` argument it relied on.
+- `enw_pathfinder()` no longer gives a deprecation warning with `cmdstanr` 1.0.0, which renamed `num_threads` to `threads`.
+
 # epinowcast 0.8.0
 
 This is the first release of `epinowcast` to CRAN.
