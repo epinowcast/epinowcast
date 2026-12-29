@@ -306,3 +306,53 @@ test_that("enw_replace_priors does not modify input `data.table`s", {
   expect_identical(custom_priors, custom_copy)
   expect_identical(priors$prior[[1]], distspec::Normal(mean = 1, sd = 1))
 })
+
+test_that("enw_replace_priors() rejects priors it cannot interpret", {
+  priors <- .enw_prior_table(
+    variable = "x", description = "x", distribution = "Normal",
+    prior = list(distspec::Normal(0, 1))
+  )
+  expect_error(
+    enw_replace_priors(priors, distspec::Normal(0, 1)), "not a single"
+  )
+  expect_error(
+    enw_replace_priors(priors, list(distspec::Normal(0, 1))),
+    "variable name for each element"
+  )
+  expect_error(enw_replace_priors(priors, "x"), "named list")
+  expect_error(
+    enw_replace_priors(priors, data.frame(variable = "x", prior = 1)),
+    "list column"
+  )
+  expect_error(
+    enw_replace_priors(priors, data.frame(variable = "x", mean = 1)),
+    "columns"
+  )
+  expect_error(enw_replace_priors(priors, list(x = 1)), "not an object of")
+  expect_error(
+    enw_replace_priors(
+      priors, list(x = distspec::Normal(0, 1) + distspec::Normal(0, 1))
+    ),
+    "single distribution"
+  )
+  expect_error(
+    enw_replace_priors(priors, list(x = distspec::Normal(0, 1, max = 5))),
+    "must not be bounded"
+  )
+})
+
+test_that(".enw_prior_table() requires inputs of the same length", {
+  expect_error(
+    .enw_prior_table(
+      variable = c("x", "y"), description = "x", distribution = "Normal",
+      prior = list(distspec::Normal(0, 1))
+    ),
+    "same length"
+  )
+})
+
+test_that(".enw_check_prior() works without a distribution", {
+  expect_null(
+    .enw_check_prior(distspec::Normal(0, 1), distribution = NULL)
+  )
+})
