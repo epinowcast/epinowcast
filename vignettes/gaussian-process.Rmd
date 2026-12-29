@@ -177,7 +177,7 @@ It is permitted on the logit-hazard modules (`refnp`, `rep`, `miss`) for API con
 The default priors follow `EpiNow2` [@approxGP].
 The length scale $\rho$ and magnitude $\alpha$ can both be overridden through the standard `priors` argument of the relevant module; the spectral weights are fixed.
 
-- For a stationary (`d = 0`) term: $\eta_j \sim \mathcal{N}(0, 1)$ for $j \ge 2$ (and, for the periodic kernel, $j \ne m+1$) — fixed by the non-centred parameterisation; not user-tunable.
+- For a stationary (`d = 0`) term: $\eta_j \sim \mathcal{N}(0, 1)$ for $j \ge 2$ (except $j = m+1$ for the periodic kernel) — fixed by the non-centred parameterisation; not user-tunable.
 - For a stationary (`d = 0`) term: $\eta_1 \sim \mathcal{N}\!\left(0,\, \sqrt{S_k(\sqrt{\lambda_1})}\right)$ (and, for the periodic kernel, $\eta_{m+1}$ the same way) — the centred lowest-frequency coefficient; also not user-tunable, and reparameterised automatically as $\alpha$ and $\rho$ change.
 - For a non-stationary (`d \ge 1`) term: $\eta_j \sim \mathcal{N}(0, 1)$ for every $j$, including $j = 1$ (and, for the periodic kernel, $j = m+1$) — fully non-centred; see [Differencing order](#differencing).
 - $\alpha \sim \mathcal{N}_+(\mu_\alpha, \sigma_\alpha)$ (half-normal) — controls how far the process can deviate from zero. Set through the `<prefix>_gp_alpha` prior.
