@@ -1017,8 +1017,9 @@ update_inits <- function(data, model, init,
 #' For more information on the pathfinder algorithm see the
 #' [CmdStan documentation](https://mc-stan.org/cmdstanr/reference/model-method-pathfinder.html). # nolint
 #'
-#' Note that the `threads_per_chain` argument is renamed to `num_threads` to
-#' match the `CmdStanModel$pathfinder()` method.
+#' Note that the `threads_per_chain` argument is renamed to `threads` (or
+#' `num_threads` before `cmdstanr` 1.0.0) to match the
+#' `CmdStanModel$pathfinder()` method.
 #'
 #' This fitting method is faster but more approximate than the NUTS sampler
 #' used in [enw_sample()] and as such is recommended for use in exploratory
@@ -1052,7 +1053,13 @@ enw_pathfinder <- function(data, model = epinowcast::enw_model(),
     )
   }
   dot_args <- list(...)
-  dot_args$num_threads <- dot_args$threads_per_chain
+  if (!is.null(dot_args$threads_per_chain)) {
+    # cmdstanr 1.0.0 renamed `num_threads` to `threads`
+    threads_arg <- intersect(
+      c("threads", "num_threads"), names(formals(model$pathfinder))
+    )[1]
+    dot_args[[threads_arg]] <- dot_args$threads_per_chain
+  }
   dot_args$threads_per_chain <- NULL
   dot_args$init <- init
   fit <- do.call(model$pathfinder, c(list(data), dot_args))
@@ -1241,11 +1248,11 @@ enw_stan_to_r <- function(
     model = function_file,
     include = include,
     verbose = verbose,
-    compile_standalone = TRUE,
     ...
   )
-  if (isTRUE(global)) {
-    mod$expose_functions(global = TRUE)
+  # With `compile = FALSE` this is a file path with nothing to expose
+  if (inherits(mod, "CmdStanModel")) {
+    mod$expose_functions(global = isTRUE(global))
   }
   mod
 }
