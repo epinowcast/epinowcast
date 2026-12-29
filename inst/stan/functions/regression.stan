@@ -93,6 +93,30 @@ tuple(real, real) centring_offsets(
   return (design, latent);
 }
 
+/**
+ * Predictor shift and original-scale intercept for a module.
+ *
+ * The predictor returned by `regression_predictor()` uses the uncentred design
+ * and any integrated latent term with its mean removed.
+ *
+ * @param intercept The sampled intercept (`<prefix>_int_c`).
+ *
+ * @param off The `(design, latent)` offsets from `centring_offsets()`.
+ *
+ * @param original If 0 the sampled intercept is on the centred scale. If 1 it
+ * is already the original-scale intercept, as used by `enw_simulate()`.
+ *
+ * @return `(shift, original)`, the value to add to the predictor and the
+ * original-scale intercept.
+ */
+tuple(real, real) resolve_intercept(real intercept, tuple(real, real) off,
+                                    int original) {
+  if (original) {
+    return (off.2, intercept);
+  }
+  return (-off.1, intercept - off.1 - off.2);
+}
+
 vector regression_predictor(
   array[] real intercept, vector beta, int nobs, int neffs,
   matrix fdesign,

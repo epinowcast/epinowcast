@@ -664,15 +664,17 @@ enw_expectation <- function(r = ~ 0 + (1 | day:.group), generation_time = 1,
 
   # Set up growth rate features
   r_features <- data$metareference[[1]]
+  timestep <- get_internal_timestep(data$timestep[[1]])
   if (length(latent_reporting_delay) > 1) {
     r_features <- enw_extend_date(
       r_features,
-      days = length(latent_reporting_delay) - 1, direction = "start"
+      days = (length(latent_reporting_delay) - 1) * timestep,
+      direction = "start", timestep = timestep
     )
     suppressWarnings(enw_add_metaobs_features(r_features, ...))
   }
   r_features <- r_features[
-    date >= (min(date) + length(generation_time))
+    date >= (min(date) + length(generation_time) * timestep)
   ]
 
   # Growth rate indicator variables & generation time terms
@@ -681,7 +683,11 @@ enw_expectation <- function(r = ~ 0 + (1 | day:.group), generation_time = 1,
     gt_n = length(generation_time),
     lrgt = log(rev(generation_time)),
     t = nrow(r_features) / data$groups[[1]],
-    obs = 0
+    obs = 0,
+    # Growth rate override (off by default). Used by enw_simulate() to
+    # inject a known growth rate trajectory.
+    r_override = 0L,
+    r_override_value = numeric(0)
   )
 
   r_list$g <- cumsum(
@@ -1300,7 +1306,9 @@ enw_fit_opts <- function(sampler = epinowcast::enw_sample,
     pp = as.numeric(pp),
     cast = as.numeric(nowcast),
     ologlik = as.numeric(output_loglik),
-    sparse_design = as.integer(sparse_design)
+    sparse_design = as.integer(sparse_design),
+    # Set to 1 by enw_simulate()
+    simulate = 0L
   )
   out$args <- list(threads_per_chain = threads_per_chain, ...)
   out

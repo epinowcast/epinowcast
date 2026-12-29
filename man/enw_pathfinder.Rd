@@ -38,8 +38,9 @@ For more information on the pathfinder algorithm see the
 \href{https://mc-stan.org/cmdstanr/reference/model-method-pathfinder.html}{CmdStan documentation}. # nolint
 }
 \details{
-Note that the \code{threads_per_chain} argument is renamed to \code{num_threads} to
-match the \code{CmdStanModel$pathfinder()} method.
+Note that the \code{threads_per_chain} argument is renamed to \code{threads} (or
+\code{num_threads} before \code{cmdstanr} 1.0.0) to match the
+\code{CmdStanModel$pathfinder()} method.
 
 This fitting method is faster but more approximate than the NUTS sampler
 used in \code{\link[=enw_sample]{enw_sample()}} and as such is recommended for use in exploratory
@@ -67,6 +68,7 @@ Functions used to help convert models into the format required for stan
 \code{\link{enw_replace_priors}()},
 \code{\link{enw_sample}()},
 \code{\link{enw_set_cache}()},
+\code{\link{enw_simulate}()},
 \code{\link{enw_stan_to_r}()},
 \code{\link{enw_unset_cache}()},
 \code{\link{remove_profiling}()},

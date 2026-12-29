@@ -70,6 +70,12 @@ data {
   array[2, g * expr_r_seed] real expr_lelatent_int_p; 
   array[2, 1] real expr_r_int_p;
   array[2, 1] real expr_beta_sd_p;
+  // Override the modelled growth rate with supplied values. Used by
+  // enw_simulate() to inject a known latent process. When expr_r_override is
+  // 0 (the default) the regression-derived growth rate is used and
+  // expr_r_override_value has length 0.
+  int<lower=0, upper=1> expr_r_override;
+  vector[expr_r_override ? expr_t * g : 0] expr_r_override_value;
   // ARIMA(p, d, q) latent residual on growth rate
   int<lower=0, upper=1> expr_arima_present;
   int<lower=0> expr_arima_T;
@@ -353,6 +359,11 @@ data {
 
   // Switch to use sparse or dense matrices
   int sparse_design;
+
+  // Set to 1 by enw_simulate(). The sampled intercepts are then on their
+  // original scale, so they can be fixed, and the final counts are fully
+  // simulated rather than using the observations.
+  int<lower=0, upper=1> simulate;
 }
 
 transformed data{
@@ -501,31 +512,44 @@ transformed parameters{
   // Expectation model
   profile("transformed_expected_final_observations") {
   // Get log growth rates and map to expected latent cases
-  r = regression_predictor(
-    expr_r_int_c, expr_beta, expr_fnindex, expr_fncol, expr_fdesign,
-    expr_sparse, expr_beta_sd, expr_rdesign, expr_fintercept, sparse_design,
-    expr_fintercept,
-    expr_arima_present, expr_arima_T, expr_arima_G,
-    expr_arima_p, expr_arima_d, expr_arima_q, expr_arima_n_obs,
-    expr_arima_z, expr_arima_pacf, expr_arima_theta, expr_arima_sigma,
-    expr_arima_flat_idx,
-    expr_gp_present, expr_gp_T, expr_gp_G, expr_gp_M, expr_gp_L,
-    expr_gp_type, expr_gp_nu, expr_gp_d, expr_gp_PHI, expr_gp_eta,
-    expr_gp_rho, expr_gp_alpha, expr_gp_flat_idx
-  );
-  if (expr_fintercept) {
-    tuple(real, real) off = centring_offsets(
-      expr_fdesign_means, expr_beta, expr_beta_sd, expr_rdesign, expr_fncol,
+  if (expr_r_override) {
+    // Inject a supplied growth rate trajectory (simulation)
+    r = expr_r_override_value;
+    // Recover the raw intercept for output even when overriding, so the
+    // transformed parameter is always defined.
+    if (expr_fintercept) {
+      expr_r_int[1] = expr_r_int_c[1];
+    }
+  } else {
+    r = regression_predictor(
+      expr_r_int_c, expr_beta, expr_fnindex, expr_fncol, expr_fdesign,
+      expr_sparse, expr_beta_sd, expr_rdesign, expr_fintercept, sparse_design,
       expr_fintercept,
       expr_arima_present, expr_arima_T, expr_arima_G,
-      expr_arima_p, expr_arima_d, expr_arima_q,
+      expr_arima_p, expr_arima_d, expr_arima_q, expr_arima_n_obs,
       expr_arima_z, expr_arima_pacf, expr_arima_theta, expr_arima_sigma,
+      expr_arima_flat_idx,
       expr_gp_present, expr_gp_T, expr_gp_G, expr_gp_M, expr_gp_L,
       expr_gp_type, expr_gp_nu, expr_gp_d, expr_gp_PHI, expr_gp_eta,
-      expr_gp_rho, expr_gp_alpha
+      expr_gp_rho, expr_gp_alpha, expr_gp_flat_idx
     );
-    r = r - off.1;                  // centre the design contribution
-    expr_r_int[1] = expr_r_int_c[1] - off.1 - off.2; // recover raw intercept
+    if (expr_fintercept) {
+      tuple(real, real) off = centring_offsets(
+        expr_fdesign_means, expr_beta, expr_beta_sd, expr_rdesign, expr_fncol,
+        expr_fintercept,
+        expr_arima_present, expr_arima_T, expr_arima_G,
+        expr_arima_p, expr_arima_d, expr_arima_q,
+        expr_arima_z, expr_arima_pacf, expr_arima_theta, expr_arima_sigma,
+        expr_gp_present, expr_gp_T, expr_gp_G, expr_gp_M, expr_gp_L,
+        expr_gp_type, expr_gp_nu, expr_gp_d, expr_gp_PHI, expr_gp_eta,
+        expr_gp_rho, expr_gp_alpha
+      );
+      tuple(real, real) int_r = resolve_intercept(
+        expr_r_int_c[1], off, simulate
+      );
+      r = r + int_r.1;           // centre the design contribution
+      expr_r_int[1] = int_r.2;   // recover raw intercept
+    }
   }
   // Population per group (local block: keep it out of the saved output).
   // Uses the centred growth rate `r` from above.
@@ -593,8 +617,11 @@ transformed parameters{
         refp_gp_type, refp_gp_nu, refp_gp_d, refp_gp_PHI, refp_gp_eta,
         refp_gp_rho, refp_gp_alpha
       );
-      refp_mean = refp_mean - off.1;
-      refp_mean_int[1] = refp_mean_int_c[1] - off.1 - off.2;
+      tuple(real, real) int_refp = resolve_intercept(
+        refp_mean_int_c[1], off, simulate
+      );
+      refp_mean = refp_mean + int_refp.1;
+      refp_mean_int[1] = int_refp.2;
     }
     // Default the (unused) sd to 1 for single-parameter distributions such as
     // the exponential (model_refp == 1) so the discretisation functions below
@@ -658,8 +685,11 @@ transformed parameters{
         refnp_gp_type, refnp_gp_nu, refnp_gp_d, refnp_gp_PHI, refnp_gp_eta,
         refnp_gp_rho, refnp_gp_alpha
       );
-      refnp_lh = refnp_lh - off.1;
-      refnp_int[1] = refnp_int_c[1] - off.1 - off.2;
+      tuple(real, real) int_refnp = resolve_intercept(
+        refnp_int_c[1], off, simulate
+      );
+      refnp_lh = refnp_lh + int_refnp.1;
+      refnp_int[1] = int_refnp.2;
     }
     }
   }
@@ -702,8 +732,11 @@ transformed parameters{
       miss_gp_type, miss_gp_nu, miss_gp_d, miss_gp_PHI, miss_gp_eta,
       miss_gp_rho, miss_gp_alpha
     );
-    miss_int[1] = miss_int_c[1] - off.1 - off.2;
-    miss_ref_lprop = log_inv_logit(miss_lp - off.1);
+    tuple(real, real) int_miss = resolve_intercept(
+      miss_int_c[1], off, simulate
+    );
+    miss_int[1] = int_miss.2;
+    miss_ref_lprop = log_inv_logit(miss_lp + int_miss.1);
   }
   // Observation model
   if (model_obs) {
@@ -1011,7 +1044,7 @@ generated quantities {
         // Add all estimated reported observations
         pp_inf_obs[i, k] = sum(segment(pp_obs_all, f[1], f[3]));
 
-        if (nl[3]) {
+        if (nl[3] && !simulate) {
           // Index lookup to start from where we currently are
           array[nl[3]] int filt_obs_lookup = segment(
             flat_obs_lookup, nl[1], nl[3]

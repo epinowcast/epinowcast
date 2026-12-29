@@ -16,7 +16,8 @@ library(primarycensored)
 output_file <- "inst/stan/functions/primarycensored.stan"
 
 # epinowcast discretises the parametric reference delay with
-# primarycensored_sone_lpmf_vectorized() (see primarycensored_pmf.stan).
+# primarycensored_lcdf_vectorized() (see primarycensored_pmf.stan), which is a
+# dependency of primarycensored_sone_lpmf_vectorized().
 # primarycensored_ode, dist_lcdf, primary_lpdf and expgrowth_lpdf are passed by
 # reference (e.g. to ode_rk45) so the dependency resolver does not detect them
 # automatically; list them explicitly, as EpiNow2 does.
