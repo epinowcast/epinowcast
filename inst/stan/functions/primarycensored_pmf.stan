@@ -190,3 +190,60 @@ vector discretised_pcens_logit_hazard(real mu, real sigma, int dmax, int dist,
   }
   return lprob_to_log_hazard(lprob, dmax);
 }
+
+/**
+ * Value of a delay parameter that is either estimated or fixed
+ *
+ * @param par Sampled parameter, of length 0 when the parameter is fixed.
+ *
+ * @param par_p Prior location and scale of the parameter. The location is the
+ * value of a fixed parameter.
+ *
+ * @return The sampled value if there is one and otherwise the fixed value.
+ */
+real delay_par(array[] real par, array[,] real par_p) {
+  return num_elements(par) ? par[1] : par_p[1, 1];
+}
+
+/**
+ * Log PMF of a delay distribution from its natural parameters
+ *
+ * Discretises a delay with discretised_pcens_logit_hazard(), after converting
+ * the natural parameters of the distribution to the transformed scale that
+ * function uses. Matches discretising the same distribution in R with
+ * `distspec::discretise()`.
+ *
+ * @param par1 First natural parameter: the rate of an exponential, the meanlog
+ * of a lognormal or the shape of a gamma.
+ *
+ * @param par2 Second natural parameter: the sdlog of a lognormal or the rate
+ * of a gamma. Ignored for an exponential.
+ *
+ * @param n Length of the PMF returned.
+ *
+ * @param dist epinowcast distribution id (1: exponential, 2: lognormal,
+ * 3: gamma).
+ *
+ * @param drop_zero If 0 the PMF covers delays 0 to (n - 1). If 1 it covers
+ * delays 1 to n, with the probability of a delay of zero dropped and the
+ * remainder renormalised, as required for a generation time.
+ *
+ * @return A vector of n log probabilities that sum to one on the natural
+ * scale.
+ */
+vector delay_log_pmf(real par1, real par2, int n, int dist, int drop_zero) {
+  real mu = par1;
+  if (dist == 1) {
+    mu = -log(par1);
+  } else if (dist == 3) {
+    mu = log(par1);
+  }
+  vector[n + drop_zero] lpmf = discretised_pcens_logit_hazard(
+    mu, par2, n + drop_zero, dist, 1
+  );
+  if (drop_zero) {
+    vector[n] tail = lpmf[2:(n + 1)];
+    return tail - log_sum_exp(tail);
+  }
+  return lpmf;
+}

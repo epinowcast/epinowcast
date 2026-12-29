@@ -116,6 +116,9 @@
       $data$expr_lrgt
       [1] 0
       
+      $data$expr_gt_dist
+      [1] 0
+      
       $data$expr_t
       [1] 39
       
@@ -686,6 +689,15 @@
       [39,]     0     1     0
       [40,]     0     0     1
       
+      $data$expl_lrd_dist
+      [1] 0
+      
+      $data$expl_lrd_w_idx
+      [1] 1
+      
+      $data$expl_lrd_w_n
+      [1] 1
+      
       $data$expl_obs
       [1] 0
       
@@ -826,12 +838,16 @@
        5:   expr_arima_pacf         1
        6:       expr_gp_rho         1
        7:     expr_gp_alpha         1
-       8:          expr_pop         1
-       9:      expl_beta_sd         1
-      10:  expl_arima_sigma         1
-      11:   expl_arima_pacf         1
-      12:       expl_gp_rho         1
-      13:     expl_gp_alpha         1
+       8:      expr_gt_par1         1
+       9:      expr_gt_par2         1
+      10:          expr_pop         1
+      11:      expl_beta_sd         1
+      12:  expl_arima_sigma         1
+      13:   expl_arima_pacf         1
+      14:       expl_gp_rho         1
+      15:     expl_gp_alpha         1
+      16:     expl_lrd_par1         1
+      17:     expl_lrd_par2         1
                                                                                                                                                                      description
        1:                                                                                                                                       Intercept of the log growth rate
        2:                                                                                                            Standard deviation of scaled pooled log growth rate effects
@@ -840,26 +856,34 @@
        5:              Partial autocorrelations of the ARIMA latent residual on the log growth rate; Uniform(-1, 1) when sd = 0, otherwise Normal(mean, sd) truncated to (-1, 1)
        6:                                                           Length scale of the Gaussian process on the log growth rate; log-normal prior on the (positive) length scale
        7:                                                              Magnitude (marginal standard deviation) of the Gaussian process on the log growth rate; half-normal prior
-       8:                                   Initial susceptible population (per group) for the susceptible-depletion adjustment (LogNormal, log scale; only used when estimated)
-       9:                                                                                                            Standard deviation of scaled pooled log growth rate effects
-      10:                                                                                        Standard deviation of the ARIMA latent residual on log latent-to-obs proportion
-      11: Partial autocorrelations of the ARIMA latent residual on the log latent-to-obs proportion; Uniform(-1, 1) when sd = 0, otherwise Normal(mean, sd) truncated to (-1, 1)
-      12:                                              Length scale of the Gaussian process on the log latent-to-obs proportion; log-normal prior on the (positive) length scale
-      13:                                                 Magnitude (marginal standard deviation) of the Gaussian process on the log latent-to-obs proportion; half-normal prior
-                   distribution     mean   sd
-       1:                Normal 0.000000 0.20
-       2: Zero truncated normal 0.000000 1.00
-       3:                Normal 4.300000 1.00
-       4: Zero truncated normal 0.000000 0.20
-       5:               Uniform 0.000000 0.00
-       6:            Log normal 1.098612 0.50
-       7: Zero truncated normal 0.000000 0.05
-       8:            Log normal 0.000000 1.00
-       9: Zero truncated normal 0.000000 1.00
-      10: Zero truncated normal 0.000000 0.20
-      11:               Uniform 0.000000 0.00
-      12:            Log normal 1.098612 0.50
-      13: Zero truncated normal 0.000000 0.05
+       8:                                                                                         First parameter of the generation time distribution (only used when uncertain)
+       9:                                                                                        Second parameter of the generation time distribution (only used when uncertain)
+      10:                                   Initial susceptible population (per group) for the susceptible-depletion adjustment (LogNormal, log scale; only used when estimated)
+      11:                                                                                                            Standard deviation of scaled pooled log growth rate effects
+      12:                                                                                        Standard deviation of the ARIMA latent residual on log latent-to-obs proportion
+      13: Partial autocorrelations of the ARIMA latent residual on the log latent-to-obs proportion; Uniform(-1, 1) when sd = 0, otherwise Normal(mean, sd) truncated to (-1, 1)
+      14:                                              Length scale of the Gaussian process on the log latent-to-obs proportion; log-normal prior on the (positive) length scale
+      15:                                                 Magnitude (marginal standard deviation) of the Gaussian process on the log latent-to-obs proportion; half-normal prior
+      16:                                                                                  First parameter of the latent reporting delay distribution (only used when uncertain)
+      17:                                                                                 Second parameter of the latent reporting delay distribution (only used when uncertain)
+                   distribution          prior     mean   sd
+       1:                Normal    <normal[2]> 0.000000 0.20
+       2: Zero truncated normal    <normal[2]> 0.000000 1.00
+       3:                Normal    <normal[2]> 4.300000 1.00
+       4: Zero truncated normal    <normal[2]> 0.000000 0.20
+       5:               Uniform         [NULL] 0.000000 0.00
+       6:            Log normal <lognormal[2]> 1.098612 0.50
+       7: Zero truncated normal    <normal[2]> 0.000000 0.05
+       8:                Normal    <normal[2]> 1.000000 1.00
+       9: Zero truncated normal    <normal[2]> 0.500000 1.00
+      10:            Log normal <lognormal[2]> 0.000000 1.00
+      11: Zero truncated normal    <normal[2]> 0.000000 1.00
+      12: Zero truncated normal    <normal[2]> 0.000000 0.20
+      13:               Uniform         [NULL] 0.000000 0.00
+      14:            Log normal <lognormal[2]> 1.098612 0.50
+      15: Zero truncated normal    <normal[2]> 0.000000 0.05
+      16:                Normal    <normal[2]> 1.000000 1.00
+      17: Zero truncated normal    <normal[2]> 0.500000 1.00
       
 
 # enw_expectation supports custom expectation models
@@ -974,6 +998,9 @@
       [1] 1
       
       $data$expr_lrgt
+      [1] 0
+      
+      $data$expr_gt_dist
       [1] 0
       
       $data$expr_t
@@ -1342,6 +1369,15 @@
       [39,]     0     1     0
       [40,]     0     0     1
       
+      $data$expl_lrd_dist
+      [1] 0
+      
+      $data$expl_lrd_w_idx
+      [1] 1
+      
+      $data$expl_lrd_w_n
+      [1] 1
+      
       $data$expl_obs
       [1] 0
       
@@ -1482,12 +1518,16 @@
        5:   expr_arima_pacf         1
        6:       expr_gp_rho         1
        7:     expr_gp_alpha         1
-       8:          expr_pop         1
-       9:      expl_beta_sd         1
-      10:  expl_arima_sigma         1
-      11:   expl_arima_pacf         1
-      12:       expl_gp_rho         1
-      13:     expl_gp_alpha         1
+       8:      expr_gt_par1         1
+       9:      expr_gt_par2         1
+      10:          expr_pop         1
+      11:      expl_beta_sd         1
+      12:  expl_arima_sigma         1
+      13:   expl_arima_pacf         1
+      14:       expl_gp_rho         1
+      15:     expl_gp_alpha         1
+      16:     expl_lrd_par1         1
+      17:     expl_lrd_par2         1
                                                                                                                                                                      description
        1:                                                                                                                                       Intercept of the log growth rate
        2:                                                                                                            Standard deviation of scaled pooled log growth rate effects
@@ -1496,26 +1536,34 @@
        5:              Partial autocorrelations of the ARIMA latent residual on the log growth rate; Uniform(-1, 1) when sd = 0, otherwise Normal(mean, sd) truncated to (-1, 1)
        6:                                                           Length scale of the Gaussian process on the log growth rate; log-normal prior on the (positive) length scale
        7:                                                              Magnitude (marginal standard deviation) of the Gaussian process on the log growth rate; half-normal prior
-       8:                                   Initial susceptible population (per group) for the susceptible-depletion adjustment (LogNormal, log scale; only used when estimated)
-       9:                                                                                                            Standard deviation of scaled pooled log growth rate effects
-      10:                                                                                        Standard deviation of the ARIMA latent residual on log latent-to-obs proportion
-      11: Partial autocorrelations of the ARIMA latent residual on the log latent-to-obs proportion; Uniform(-1, 1) when sd = 0, otherwise Normal(mean, sd) truncated to (-1, 1)
-      12:                                              Length scale of the Gaussian process on the log latent-to-obs proportion; log-normal prior on the (positive) length scale
-      13:                                                 Magnitude (marginal standard deviation) of the Gaussian process on the log latent-to-obs proportion; half-normal prior
-                   distribution     mean   sd
-       1:                Normal 0.000000 0.20
-       2: Zero truncated normal 0.000000 1.00
-       3:                Normal 4.300000 1.00
-       4: Zero truncated normal 0.000000 0.20
-       5:               Uniform 0.000000 0.00
-       6:            Log normal 1.098612 0.50
-       7: Zero truncated normal 0.000000 0.05
-       8:            Log normal 0.000000 1.00
-       9: Zero truncated normal 0.000000 1.00
-      10: Zero truncated normal 0.000000 0.20
-      11:               Uniform 0.000000 0.00
-      12:            Log normal 1.098612 0.50
-      13: Zero truncated normal 0.000000 0.05
+       8:                                                                                         First parameter of the generation time distribution (only used when uncertain)
+       9:                                                                                        Second parameter of the generation time distribution (only used when uncertain)
+      10:                                   Initial susceptible population (per group) for the susceptible-depletion adjustment (LogNormal, log scale; only used when estimated)
+      11:                                                                                                            Standard deviation of scaled pooled log growth rate effects
+      12:                                                                                        Standard deviation of the ARIMA latent residual on log latent-to-obs proportion
+      13: Partial autocorrelations of the ARIMA latent residual on the log latent-to-obs proportion; Uniform(-1, 1) when sd = 0, otherwise Normal(mean, sd) truncated to (-1, 1)
+      14:                                              Length scale of the Gaussian process on the log latent-to-obs proportion; log-normal prior on the (positive) length scale
+      15:                                                 Magnitude (marginal standard deviation) of the Gaussian process on the log latent-to-obs proportion; half-normal prior
+      16:                                                                                  First parameter of the latent reporting delay distribution (only used when uncertain)
+      17:                                                                                 Second parameter of the latent reporting delay distribution (only used when uncertain)
+                   distribution          prior     mean   sd
+       1:                Normal    <normal[2]> 0.000000 0.20
+       2: Zero truncated normal    <normal[2]> 0.000000 1.00
+       3:                Normal    <normal[2]> 4.300000 1.00
+       4: Zero truncated normal    <normal[2]> 0.000000 0.20
+       5:               Uniform         [NULL] 0.000000 0.00
+       6:            Log normal <lognormal[2]> 1.098612 0.50
+       7: Zero truncated normal    <normal[2]> 0.000000 0.05
+       8:                Normal    <normal[2]> 1.000000 1.00
+       9: Zero truncated normal    <normal[2]> 0.500000 1.00
+      10:            Log normal <lognormal[2]> 0.000000 1.00
+      11: Zero truncated normal    <normal[2]> 0.000000 1.00
+      12: Zero truncated normal    <normal[2]> 0.000000 0.20
+      13:               Uniform         [NULL] 0.000000 0.00
+      14:            Log normal <lognormal[2]> 1.098612 0.50
+      15: Zero truncated normal    <normal[2]> 0.000000 0.05
+      16:                Normal    <normal[2]> 1.000000 1.00
+      17: Zero truncated normal    <normal[2]> 0.500000 1.00
       
 
 # enw_expectation works as expected when multiple timeseries are present
@@ -1636,6 +1684,9 @@
       
       $data$expr_lrgt
       [1] -0.1053605 -2.3025851
+      
+      $data$expr_gt_dist
+      [1] 0
       
       $data$expr_t
       [1] 9
@@ -1794,6 +1845,15 @@
        [9,]  0.0  0.0  0.0  0.0  0.0  0.0  0.0  0.9  0.1   0.0   0.0
       [10,]  0.0  0.0  0.0  0.0  0.0  0.0  0.0  0.0  0.9   0.1   0.0
       [11,]  0.0  0.0  0.0  0.0  0.0  0.0  0.0  0.0  0.0   0.9   0.1
+      
+      $data$expl_lrd_dist
+      [1] 0
+      
+      $data$expl_lrd_w_idx
+      [1] 1
+      
+      $data$expl_lrd_w_n
+      [1] 1
       
       $data$expl_obs
       [1] 1
@@ -1967,14 +2027,19 @@
       10:   expr_arima_pacf         1
       11:       expr_gp_rho         1
       12:     expr_gp_alpha         1
-      13:          expr_pop         1
-      14:          expr_pop         2
-      15:          expr_pop         3
-      16:      expl_beta_sd         1
-      17:  expl_arima_sigma         1
-      18:   expl_arima_pacf         1
-      19:       expl_gp_rho         1
-      20:     expl_gp_alpha         1
+      13:      expr_gt_par1         1
+      14:      expr_gt_par2         1
+      15:          expr_pop         1
+      16:          expr_pop         2
+      17:          expr_pop         3
+      18:      expl_beta_sd         1
+      19:  expl_arima_sigma         1
+      20:   expl_arima_pacf         1
+      21:       expl_gp_rho         1
+      22:     expl_gp_alpha         1
+      23:     expl_lrd_par1         1
+      24:     expl_lrd_par2         1
+                   variable dimension
                                                                                                                                                                      description
        1:                                                                                                                                       Intercept of the log growth rate
        2:                                                                                                            Standard deviation of scaled pooled log growth rate effects
@@ -1988,34 +2053,44 @@
       10:              Partial autocorrelations of the ARIMA latent residual on the log growth rate; Uniform(-1, 1) when sd = 0, otherwise Normal(mean, sd) truncated to (-1, 1)
       11:                                                           Length scale of the Gaussian process on the log growth rate; log-normal prior on the (positive) length scale
       12:                                                              Magnitude (marginal standard deviation) of the Gaussian process on the log growth rate; half-normal prior
-      13:                                   Initial susceptible population (per group) for the susceptible-depletion adjustment (LogNormal, log scale; only used when estimated)
-      14:                                   Initial susceptible population (per group) for the susceptible-depletion adjustment (LogNormal, log scale; only used when estimated)
+      13:                                                                                         First parameter of the generation time distribution (only used when uncertain)
+      14:                                                                                        Second parameter of the generation time distribution (only used when uncertain)
       15:                                   Initial susceptible population (per group) for the susceptible-depletion adjustment (LogNormal, log scale; only used when estimated)
-      16:                                                                                                            Standard deviation of scaled pooled log growth rate effects
-      17:                                                                                        Standard deviation of the ARIMA latent residual on log latent-to-obs proportion
-      18: Partial autocorrelations of the ARIMA latent residual on the log latent-to-obs proportion; Uniform(-1, 1) when sd = 0, otherwise Normal(mean, sd) truncated to (-1, 1)
-      19:                                              Length scale of the Gaussian process on the log latent-to-obs proportion; log-normal prior on the (positive) length scale
-      20:                                                 Magnitude (marginal standard deviation) of the Gaussian process on the log latent-to-obs proportion; half-normal prior
-                   distribution     mean   sd
-       1:                Normal 0.000000 0.20
-       2: Zero truncated normal 0.000000 1.00
-       3:                Normal 2.600000 1.00
-       4:                Normal 2.600000 1.00
-       5:                Normal 5.300000 1.00
-       6:                Normal 5.300000 1.00
-       7:                Normal 2.800000 1.00
-       8:                Normal 2.800000 1.00
-       9: Zero truncated normal 0.000000 0.20
-      10:               Uniform 0.000000 0.00
-      11:            Log normal 1.098612 0.50
-      12: Zero truncated normal 0.000000 0.05
-      13:            Log normal 0.000000 1.00
-      14:            Log normal 0.000000 1.00
-      15:            Log normal 0.000000 1.00
-      16: Zero truncated normal 0.000000 1.00
-      17: Zero truncated normal 0.000000 0.20
-      18:               Uniform 0.000000 0.00
-      19:            Log normal 1.098612 0.50
-      20: Zero truncated normal 0.000000 0.05
+      16:                                   Initial susceptible population (per group) for the susceptible-depletion adjustment (LogNormal, log scale; only used when estimated)
+      17:                                   Initial susceptible population (per group) for the susceptible-depletion adjustment (LogNormal, log scale; only used when estimated)
+      18:                                                                                                            Standard deviation of scaled pooled log growth rate effects
+      19:                                                                                        Standard deviation of the ARIMA latent residual on log latent-to-obs proportion
+      20: Partial autocorrelations of the ARIMA latent residual on the log latent-to-obs proportion; Uniform(-1, 1) when sd = 0, otherwise Normal(mean, sd) truncated to (-1, 1)
+      21:                                              Length scale of the Gaussian process on the log latent-to-obs proportion; log-normal prior on the (positive) length scale
+      22:                                                 Magnitude (marginal standard deviation) of the Gaussian process on the log latent-to-obs proportion; half-normal prior
+      23:                                                                                  First parameter of the latent reporting delay distribution (only used when uncertain)
+      24:                                                                                 Second parameter of the latent reporting delay distribution (only used when uncertain)
+                                                                                                                                                                     description
+                   distribution          prior     mean   sd
+       1:                Normal    <normal[2]> 0.000000 0.20
+       2: Zero truncated normal    <normal[2]> 0.000000 1.00
+       3:                Normal    <normal[2]> 2.600000 1.00
+       4:                Normal    <normal[2]> 2.600000 1.00
+       5:                Normal    <normal[2]> 5.300000 1.00
+       6:                Normal    <normal[2]> 5.300000 1.00
+       7:                Normal    <normal[2]> 2.800000 1.00
+       8:                Normal    <normal[2]> 2.800000 1.00
+       9: Zero truncated normal    <normal[2]> 0.000000 0.20
+      10:               Uniform         [NULL] 0.000000 0.00
+      11:            Log normal <lognormal[2]> 1.098612 0.50
+      12: Zero truncated normal    <normal[2]> 0.000000 0.05
+      13:                Normal    <normal[2]> 1.000000 1.00
+      14: Zero truncated normal    <normal[2]> 0.500000 1.00
+      15:            Log normal <lognormal[2]> 0.000000 1.00
+      16:            Log normal <lognormal[2]> 0.000000 1.00
+      17:            Log normal <lognormal[2]> 0.000000 1.00
+      18: Zero truncated normal    <normal[2]> 0.000000 1.00
+      19: Zero truncated normal    <normal[2]> 0.000000 0.20
+      20:               Uniform         [NULL] 0.000000 0.00
+      21:            Log normal <lognormal[2]> 1.098612 0.50
+      22: Zero truncated normal    <normal[2]> 0.000000 0.05
+      23:                Normal    <normal[2]> 1.000000 1.00
+      24: Zero truncated normal    <normal[2]> 0.500000 1.00
+                   distribution          prior     mean   sd
       
 

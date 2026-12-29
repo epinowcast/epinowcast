@@ -31,8 +31,15 @@ weekly random walk (specified as \code{rw(week, by = .group)}). Setting to
 
 \item{generation_time}{A numeric vector that sums to 1 and defaults to 1.
 Describes the weighting to apply to previous generations (i.e as part of a
-renewal equation). When set to 1 (the default) this corresponds to modelling
-the daily growth rate.}
+renewal equation), with the first entry the weight of the previous day.
+When set to 1 (the default) this corresponds to modelling
+the daily growth rate. Alternatively a bounded \verb{<dist_spec>} from the
+\code{distspec} package (e.g. \code{distspec::Gamma(mean = 4, sd = 3, max = 15)}),
+which is discretised to a daily probability mass function (PMF) using
+\code{\link[distspec:discretise]{distspec::discretise()}}. As the renewal equation has no weight for the
+current day, the probability of a delay of zero days is dropped and the
+PMF renormalised. The parameters of the distribution can themselves be
+distributions, in which case they are estimated (see Details).}
 
 \item{observation}{A formula (as implemented in \code{\link[=enw_formula]{enw_formula()}}) describing
 the modifiers used to adjust expected observations. This can use features
@@ -49,8 +56,15 @@ observations (from most recent to least). This can be used both to convolve
 based on some assumed reporting delay and to rescale observations (by
 multiplying a probability mass function by some fraction) to account
 ascertainment etc. A list of PMFs can be provided to allow for time-varying
-PMFs. This should be the same length as the modelled time period plus the
-length of the generation time if supplied.}
+PMFs, with one PMF (all of the same length) per modelled time point. This
+is the length of the modelled time period plus the length of each PMF
+minus one, as the period is extended to cover the delay. A bounded
+\verb{<dist_spec>} from
+the \code{distspec} package (e.g. \code{distspec::LogNormal(mean = 5, sd = 2, max = 15)}) can be used in place of a PMF (including within a list) and
+is discretised using \code{\link[distspec:discretise]{distspec::discretise()}} with the first entry the
+probability of a delay of zero days. The parameters of a single
+\verb{<dist_spec>} can themselves be distributions, in which case they are
+estimated (see Details).}
 
 \item{population}{Optional initial susceptible population for the
 susceptible-depletion adjustment of the renewal process. Defaults to \code{NULL}
@@ -81,15 +95,61 @@ same arguments as passed to \code{enw_preprocess_data()} should be used here.}
 }
 \value{
 A list containing the supplied formulas, data passed into a list
-describing the models, a \code{data.frame} describing the priors used, and a
-function that takes the output data and priors and returns a function that
-can be used to sample from a tightened version of the prior distribution.
+describing the models, a \code{data.table} describing the priors used (with a
+\code{prior} column of \verb{<dist_spec>} objects from the \code{distspec} package, see
+\code{\link[=enw_replace_priors]{enw_replace_priors()}}, plus \code{mean} and \code{sd} columns derived from \code{prior}
+for backwards compatibility with code that reads the numeric prior
+location and scale directly), and a function that takes the output data
+and priors and returns a function that can be used to sample from a
+tightened version of the prior distribution.
 }
 \description{
 Expectation model module
 }
+\section{Uncertain delays}{
+A \code{generation_time} or \code{latent_reporting_delay} with parameters that are
+distributions, such as \code{distspec::LogNormal(meanlog = distspec::Normal(1.6, 0.05), sdlog = distspec::Normal(0.4, 0.05), max = 15)}, is estimated.
+The parameter distributions are the priors, and the PMF is discretised in
+the model for each posterior sample in the same way as a fixed distribution.
+
+\code{\link[distspec:LogNormal]{distspec::LogNormal()}}, \code{\link[distspec:Gamma]{distspec::Gamma()}}, and \code{\link[distspec:Exponential]{distspec::Exponential()}}
+are supported and must be bounded by a whole number \code{max}.
+The model estimates the natural parameters (\code{meanlog} and \code{sdlog}, \code{shape}
+and \code{rate}, or \code{rate}), so distributions should be given for these.
+If they are given for other parameters, such as the mean and standard
+deviation, \code{distspec} approximates the natural parameters with a warning.
+The prior for \code{meanlog} must be a \code{\link[distspec:Normal]{distspec::Normal()}}. The other parameters
+are positive (with a lower bound of 0.001) and can also have
+\code{\link[distspec:LogNormal]{distspec::LogNormal()}}, \code{\link[distspec:Gamma]{distspec::Gamma()}}, or \code{\link[distspec:Exponential]{distspec::Exponential()}}
+priors. A parameter given as a positive number is held fixed. A negative
+\code{meanlog} cannot be fixed when \code{sdlog} is a distribution.
+
+The parameters are named \code{expr_gt_par1} and \code{expr_gt_par2} for the
+generation time, and \code{expl_lrd_par1} and \code{expl_lrd_par2} for the latent
+reporting delay, in the order above. Their priors can be replaced as for
+any other prior (see \code{\link[=enw_replace_priors]{enw_replace_priors()}}). The generation time is only
+weakly identified by incidence data so usually needs informative priors.
+}
+
 \examples{
 enw_expectation(data = enw_example("preprocessed"))
+
+# A renewal process with a generation time defined using distspec
+enw_expectation(
+  r = ~ 1 + rw(week),
+  generation_time = distspec::Gamma(mean = 4, sd = 3, max = 15),
+  data = enw_example("preprocessed")
+)
+
+# A renewal process with an uncertain generation time
+enw_expectation(
+  r = ~ 1 + rw(week),
+  generation_time = distspec::LogNormal(
+    meanlog = distspec::Normal(1.6, 0.05),
+    sdlog = distspec::Normal(0.4, 0.05), max = 15
+  ),
+  data = enw_example("preprocessed")
+)
 }
 \seealso{
 Model modules

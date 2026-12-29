@@ -38,15 +38,16 @@ For more information on the pathfinder algorithm see the
 \href{https://mc-stan.org/cmdstanr/reference/model-method-pathfinder.html}{CmdStan documentation}. # nolint
 }
 \details{
-Note that the \code{threads_per_chain} argument is renamed to \code{num_threads} to
-match the \code{CmdStanModel$pathfinder()} method.
+Note that the \code{threads_per_chain} argument is renamed to \code{threads} (or
+\code{num_threads} before \code{cmdstanr} 1.0.0) to match the
+\code{CmdStanModel$pathfinder()} method.
 
 This fitting method is faster but more approximate than the NUTS sampler
 used in \code{\link[=enw_sample]{enw_sample()}} and as such is recommended for use in exploratory
 analysis and model development.
 }
 \examples{
-\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
+\dontshow{if (interactive()) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
 pobs <- enw_example("preprocessed")
 
 nowcast <- epinowcast(pobs,

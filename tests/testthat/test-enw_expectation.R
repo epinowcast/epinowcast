@@ -33,6 +33,7 @@ test_that("enw_expectation produces the expected default model", {
     c(
       "expr_beta", "expr_beta_sd", "expr_lelatent_int", "expr_r_int",
       "expl_beta", "expl_beta_sd",
+      "expr_gt_par1", "expr_gt_par2", "expl_lrd_par1", "expl_lrd_par2",
       "expr_arima_pacf", "expr_arima_theta", "expr_arima_sigma",
       "expr_gp_rho", "expr_gp_alpha",
       "expl_arima_pacf", "expl_arima_theta", "expl_arima_sigma",
@@ -137,6 +138,8 @@ test_that(
       list(
         expr_beta = 3L, expr_beta_sd = 1L, expr_lelatent_int = c(2L, 3L),
         expr_r_int = 1L, expl_beta = 6L, expl_beta_sd = 3L,
+        expr_gt_par1 = NULL, expr_gt_par2 = NULL,
+        expl_lrd_par1 = NULL, expl_lrd_par2 = NULL,
         expr_arima_pacf = NULL, expr_arima_theta = NULL,
         expr_arima_sigma = NULL,
         expr_gp_rho = NULL, expr_gp_alpha = NULL,
@@ -147,6 +150,150 @@ test_that(
     )
   }
 )
+
+test_that("enw_expectation() accepts dist_spec generation times and latent
+           reporting delays", {
+  pobs <- enw_example("preprocessed")
+  gt <- distspec::Gamma(mean = 4, sd = 3, max = 10)
+  lrd <- distspec::LogNormal(mean = 5, sd = 2, max = 10)
+  from_dist <- enw_expectation(
+    ~1, generation_time = gt, latent_reporting_delay = lrd, data = pobs
+  )
+  # The generation time drops the (unsupported) zero delay and renormalises
+  # while the latent reporting delay starts from a delay of zero.
+  gt_pmf <- distspec::get_pmf(distspec::discretise(gt))
+  gt_pmf <- gt_pmf[-1] / sum(gt_pmf[-1])
+  lrd_pmf <- distspec::get_pmf(distspec::discretise(lrd))
+  from_pmf <- enw_expectation(
+    ~1, generation_time = gt_pmf, latent_reporting_delay = lrd_pmf,
+    data = pobs
+  )
+  expect_identical(from_dist$data, from_pmf$data)
+  expect_identical(from_dist$priors, from_pmf$priors)
+  expect_identical(from_dist$data$expr_gt_n, length(gt_pmf))
+  expect_identical(from_dist$data$expl_lrd_n, length(lrd_pmf))
+})
+
+test_that("enw_expectation() accepts a list of time-varying latent reporting
+           delays, including dist_spec objects", {
+  pobs <- enw_example("preprocessed")
+  lrd <- distspec::LogNormal(mean = 5, sd = 2, max = 5)
+  lrd_pmf <- distspec::get_pmf(distspec::discretise(lrd))
+  t <- pobs$time[[1]] + length(lrd_pmf) - 1
+  from_dist <- enw_expectation(
+    ~1, latent_reporting_delay = rep(list(lrd), t), data = pobs
+  )
+  from_pmf <- enw_expectation(
+    ~1, latent_reporting_delay = rep(list(lrd_pmf), t), data = pobs
+  )
+  single <- enw_expectation(~1, latent_reporting_delay = lrd_pmf, data = pobs)
+  expect_identical(from_dist$data, from_pmf$data)
+  expect_identical(from_dist$priors, from_pmf$priors)
+  expect_identical(from_dist$data$expl_lrd_n, length(lrd_pmf))
+  expect_identical(from_dist$data$expl_obs, 1)
+  expect_identical(from_dist$priors, single$priors)
+})
+
+test_that("enw_expectation() requires bounded dist_spec objects with
+           probability mass", {
+  pobs <- enw_example("preprocessed")
+  expect_error(
+    enw_expectation(
+      ~1, generation_time = distspec::Gamma(mean = 4, sd = 3), data = pobs
+    ),
+    "bounded"
+  )
+  expect_error(
+    enw_expectation(
+      ~1, generation_time = distspec::Fixed(0, max = 1), data = pobs
+    ),
+    "no probability mass"
+  )
+})
+
+test_that(".enw_as_pmf() returns numeric vectors unchanged and convolves sums
+           of distributions", {
+  expect_identical(.enw_as_pmf(c(0.1, 0.9)), c(0.1, 0.9))
+  expect_identical(.enw_as_pmf(1), 1)
+  shifted <- .enw_as_pmf(distspec::Fixed(1) + distspec::Fixed(2, max = 5))
+  expect_identical(which.max(shifted), 4L)
+  expect_identical(.enw_as_pmf(distspec::Fixed(2, max = 5), drop_zero = TRUE),
+    c(0, 1)
+  )
+})
+
+test_that("enw_expectation() accepts uncertain delays", {
+  gt <- distspec::LogNormal(
+    meanlog = distspec::Normal(1.6, 0.05),
+    sdlog = distspec::Normal(0.4, 0.05), max = 10
+  )
+  lrd <- distspec::Gamma(shape = distspec::Normal(3, 0.5), rate = 1, max = 8)
+  uncertain <- enw_expectation(
+    ~1, generation_time = gt, latent_reporting_delay = lrd, data = pobs
+  )
+  fixed <- enw_expectation(
+    ~1,
+    generation_time = distspec::LogNormal(1.6, 0.4, max = 10),
+    latent_reporting_delay = distspec::Gamma(shape = 3, rate = 1, max = 8),
+    data = pobs
+  )
+  expect_identical(uncertain$data$expr_gt_dist, 2L)
+  expect_identical(uncertain$data$expl_lrd_dist, 3L)
+  expect_identical(fixed$data$expr_gt_dist, 0L)
+  expect_identical(fixed$data$expl_lrd_dist, 0L)
+  # The dimensions of the model are the same as for the fixed distributions
+  same <- setdiff(
+    names(fixed$data),
+    c(
+      "expr_gt_dist", "expr_lrgt", "expl_lrd_dist", "expl_lrd", "expl_lrd_w_n",
+      "expl_lrd_w_idx"
+    )
+  )
+  expect_identical(uncertain$data[same], fixed$data[same])
+  expect_identical(uncertain$data$expl_lrd != 0, fixed$data$expl_lrd != 0)
+  expect_identical(
+    uncertain$data$expl_lrd_w_n, sum(uncertain$data$expl_lrd != 0)
+  )
+})
+
+test_that("enw_expectation() applies the population adjustment with an
+           uncertain generation time", {
+  expect_no_warning(
+    expectation <- enw_expectation( # nolint: implicit_assignment_linter
+      ~1,
+      generation_time = distspec::Exponential(
+        rate = distspec::Normal(0.3, 0.05), max = 10
+      ),
+      population = 1e6, data = pobs
+    )
+  )
+  expect_identical(expectation$data$expr_pop_use, 1L)
+})
+
+test_that("Initial values of uncertain delay parameters respect their bounds
+           and skip fixed parameters", {
+  expectation <- enw_expectation(
+    r = ~1,
+    generation_time = distspec::LogNormal(
+      meanlog = distspec::Normal(-1, 0.1),
+      sdlog = distspec::Normal(1e-8, 1e-8), max = 5
+    ),
+    latent_reporting_delay = distspec::Gamma(
+      shape = 2, rate = distspec::Normal(1e-8, 1e-8), max = 5
+    ),
+    data = pobs
+  )
+  data_list <- c(
+    expectation$data, list(g = pobs$groups[[1]]),
+    enw_priors_as_data_list(expectation$priors)
+  )
+  inits <- expectation$inits(data_list, expectation$priors)()
+  expect_lt(as.vector(inits$expr_gt_par1), 0)
+  # Values at the lower bound of 1e-3 are rejected by Stan
+  expect_gt(as.vector(inits$expr_gt_par2), 1e-3)
+  expect_length(inits$expl_lrd_par1, 0)
+  expect_gt(as.vector(inits$expl_lrd_par2), 1e-3)
+})
 
 test_that("enw_expectation defaults to no susceptible-depletion adjustment", {
   expectation <- enw_expectation(data = pobs)
