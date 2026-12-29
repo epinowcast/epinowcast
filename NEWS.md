@@ -7,6 +7,11 @@
   The adjustment is opt-in, applies to the renewal path only, and defaults to no coupling (independent groups).
   See #924 by @seabbs-bot.
 
+## Package
+
+- `enw_stan_to_r()` now works with `cmdstanr` 1.0.0, which dropped the `compile_standalone` argument it relied on.
+- `enw_pathfinder()` no longer gives a deprecation warning with `cmdstanr` 1.0.0, which renamed `num_threads` to `threads`.
+
 # epinowcast 0.8.0
 
 This is the first release of `epinowcast` to CRAN.

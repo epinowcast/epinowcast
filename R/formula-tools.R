@@ -88,7 +88,7 @@ enw_manual_formula <- function(data, fixed = NULL, random = NULL,
 #' @examples
 #' epinowcast:::as_string_formula(~ 1 + age_group)
 as_string_formula <- function(formula) {
-  form <- paste(deparse(formula), collapse = " ")
+  form <- deparse1(formula)
   form <- gsub("\\s+", " ", form, perl = FALSE)
   form
 }
