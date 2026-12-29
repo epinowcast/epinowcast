@@ -10,10 +10,24 @@
 # - Extra options related to matrixStats are set on macOS. See issue #439.
 # - cmdstanr sets `STAN_NUM_THREADS` based on the value of `threads_per_chain`;
 #   See https://github.com/stan-dev/cmdstanr/blob/bc60419/R/run.R#L375.
+
+# processx, used by cmdstanr, starts one supervisor process per session and
+# keeps its two pipes open. These are not leaks so are ignored.
+user_connections <- function() {
+  Filter(
+    function(con) {
+      !startsWith(
+        basename(summary(getConnection(con))$description), "supervisor_std"
+      )
+    },
+    getAllConnections()
+  )
+}
+
 testthat::set_state_inspector(function() {
   list(
     attached    = search(),
-    connections = getAllConnections(),
+    connections = user_connections(),
     cwd         = getwd(),
     handlers    = if (getRversion() >= "4.0.0") {
         globalCallingHandlers()

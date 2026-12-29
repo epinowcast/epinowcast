@@ -5,6 +5,11 @@
 - Added `enw_simulate()` to simulate observations from known parameters and a supplied growth rate, using the same Stan model as `epinowcast()`.
   See #829 by @seabbs.
 
+## Package
+
+- `enw_stan_to_r()` now works with `cmdstanr` 1.0.0, which dropped the `compile_standalone` argument it relied on.
+- `enw_pathfinder()` no longer gives a deprecation warning with `cmdstanr` 1.0.0, which renamed `num_threads` to `threads`.
+
 ## Bugs
 
 - `enw_expectation()` now counts the seeding period and latent reporting delay in timesteps rather than days.
