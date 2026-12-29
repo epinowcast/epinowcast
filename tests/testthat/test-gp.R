@@ -18,6 +18,7 @@ test_that("gp() returns an enw_gp_term with the expected fields", {
   expect_null(a$by)
   expect_identical(a$kernel, "matern32")
   expect_identical(a$basis_prop, 0.2)
+  expect_identical(a$boundary_scale, 1.5)
 
   b <- gp(week, day_of_week, kernel = "se", basis_prop = 0.5)
   expect_identical(b$by, "day_of_week")
@@ -39,6 +40,8 @@ test_that("gp() rejects invalid hyperparameters", {
   expect_error(gp(week, basis_prop = -1), "basis_prop")
   expect_error(gp(week, basis_prop = "x"), "basis_prop")
   expect_error(gp(week, boundary_scale = 0), "boundary_scale")
+  expect_error(gp(week, boundary_scale = -1), "boundary_scale")
+  expect_error(gp(week, boundary_scale = "x"), "boundary_scale")
 })
 
 test_that("gp() defaults to d = 0 and validates the differencing order", {
@@ -64,6 +67,36 @@ test_that("construct_gp() sizes the basis to T - d for differencing", {
   expect_identical(s1$M, as.integer(ceiling((T_len - 1L) * 0.2)))
   # The full integrated series is still length T.
   expect_identical(s1$T, T_len)
+})
+
+test_that("a single basis function (M = 1) flows through construct_gp() cleanly", { # nolint
+  # M = 1 is reachable with default gp() settings on a short series, and is
+  # the edge case gp_priors_lp() must not fail on (see
+  # test-stan_gaussian_process.R).
+  T_len <- 5L
+  short_weeks <- sort(unique(data$week))[seq_len(T_len)]
+  short_data <- data[week %in% short_weeks]
+
+  s_manual <- construct_gp(
+    gp(week, kernel = "matern32", basis_prop = 0.2), short_data
+  )
+  expect_identical(s_manual$M, 1L)
+  expect_identical(ncol(s_manual$PHI), 1L)
+
+  s_periodic <- construct_gp(
+    gp(week, kernel = "periodic", basis_prop = 0.2), short_data
+  )
+  expect_identical(s_periodic$M, 1L)
+  expect_identical(ncol(s_periodic$PHI), 2L) # periodic basis is 2M wide
+
+  # The Stan data list wiring is unaffected by M = 1 (no dimension
+  # mismatch/degenerate-shape error when building the design).
+  f <- enw_formula(
+    ~ 1 + gp(week, kernel = "matern32", basis_prop = 0.2), short_data
+  )
+  dl <- enw_formula_as_data_list(f, "test")
+  expect_identical(dl$test_gp_M, 1L)
+  expect_identical(dim(dl$test_gp_PHI), c(dl$test_gp_T, 1L))
 })
 
 test_that("construct_gp() rejects a series too short for d", {
@@ -415,6 +448,35 @@ test_that("a d = 1 gp() recovers a known integrated (drifting) trend", {
   # The posterior mean tracks the integrated trend.
   expect_lt(sqrt(mean((fhat - true_f)^2)), 0.15)
   expect_true(all(fit$summary(c("rho", "alpha"))$rhat < 1.1))
+})
+
+test_that(".gp_inits() centres eta[1, ] at 0 for a stationary kernel", {
+  data_list <- list(
+    refp_gp_present = 1L, refp_gp_M = 4L, refp_gp_G = 2L,
+    refp_gp_type = 2L
+  )
+  priors <- list(
+    refp_gp_rho_p = c(0, 1), refp_gp_alpha_p = c(0, 1)
+  )
+  init <- .gp_inits(data_list, priors, "refp")
+  expect_identical(dim(init$refp_gp_eta), c(4L, 2L))
+  expect_identical(init$refp_gp_eta[1, ], c(0, 0))
+  # the remaining, non-centred rows keep their small random spread
+  expect_true(all(init$refp_gp_eta[2:4, ] != 0))
+})
+
+test_that(".gp_inits() centres both fundamental-frequency rows for a periodic kernel", {
+  data_list <- list(
+    refp_gp_present = 1L, refp_gp_M = 3L, refp_gp_G = 1L,
+    refp_gp_type = 1L
+  )
+  priors <- list(
+    refp_gp_rho_p = c(0, 1), refp_gp_alpha_p = c(0, 1)
+  )
+  init <- .gp_inits(data_list, priors, "refp")
+  expect_identical(dim(init$refp_gp_eta), c(6L, 1L))
+  expect_identical(init$refp_gp_eta[1, ], 0)
+  expect_identical(init$refp_gp_eta[4, ], 0) # M + 1
 })
 
 test_that("gp() wires data and priors into every supporting module", {

@@ -670,9 +670,26 @@ enw_dayofweek_structural_reporting <- function(pobs, day_of_week) {
   # others M. gp_type == 1 is the periodic kernel.
   m <- data[[paste0(prefix, "_gp_M")]]
   g <- data[[paste0(prefix, "_gp_G")]]
-  n_eta <- if (isTRUE(data[[paste0(prefix, "_gp_type")]] == 1L)) 2L * m else m
+  is_periodic <- isTRUE(data[[paste0(prefix, "_gp_type")]] == 1L)
+  n_eta <- if (is_periodic) 2L * m else m
   if (isTRUE(n_eta > 0 && g > 0)) {
-    init[[eta_nm]] <- matrix(rnorm(n_eta * g, 0, 0.01), n_eta, g)
+    eta <- matrix(rnorm(n_eta * g, 0, 0.01), n_eta, g)
+    # For a stationary process (gp_d == 0) eta[1, ] is centred directly
+    # on the spectral-density scale rather than scaled by it (see
+    # gaussian_process.stan), so it is seeded at its prior mean (0)
+    # instead of with the same spread as the other, non-centred rows.
+    # For the periodic kernel eta[M + 1, ] shares the fundamental
+    # frequency with eta[1, ] and is centred the same way. For an
+    # integrated process (gp_d >= 1) eta stays fully non-centred and
+    # keeps its usual std_normal() prior, for which an exact-zero start
+    # is just as valid an initial value as the small random spread used
+    # for the other rows, so the same unconditional zeroing is kept here
+    # rather than branching on gp_d.
+    eta[1, ] <- 0
+    if (is_periodic) {
+      eta[m + 1, ] <- 0
+    }
+    init[[eta_nm]] <- eta
   }
 
   rho_p <- priors[[paste0(prefix, "_gp_rho_p")]]

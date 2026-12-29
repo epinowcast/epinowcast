@@ -1,3 +1,18 @@
+# epinowcast 0.8.0.1000
+
+## Model
+
+- For a stationary (`d = 0`) `gp()` term, the lowest-frequency (smoothest) spectral coefficient of the Hilbert-space approximation is now parameterised directly on the spectral-density scale, rather than as the magnitude parameter times a standard-normal deviate.
+  This coefficient is the most strongly data-identified, so the previous fully non-centred form could produce a funnel between it and the magnitude parameter `<prefix>_gp_alpha` when the magnitude is weakly identified (an uninformative-data regime).
+  For the periodic kernel, the sine coefficient at the same fundamental frequency is centred the same way.
+  Every other spectral coefficient is unchanged, and an integrated (`d >= 1`) `gp()` term is unaffected.
+  Ported from epiforecasts/EpiNow2#1549.
+
+## Package
+
+- `enw_stan_to_r()` now works with `cmdstanr` 1.0.0, which dropped the `compile_standalone` argument it relied on.
+- `enw_pathfinder()` no longer gives a deprecation warning with `cmdstanr` 1.0.0, which renamed `num_threads` to `threads`.
+
 # epinowcast 0.8.0
 
 This is the first release of `epinowcast` to CRAN.
