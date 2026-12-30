@@ -1263,8 +1263,8 @@ enw_obs <- function(family = c("negbin", "negbin1d", "poisson"),
 #' design matrices (90% or more zeros).
 #'
 #' @param ... Additional arguments to pass to the fitting function being used
-#' by [epinowcast()]. By default this will be [enw_sample()] and so `cmdstanr`
-#' options should be used.
+#' by [epinowcast()]. By default this will be [enw_sample()] and so options
+#' for the `sample` method of the model should be used.
 #'
 #' @return A list containing the specified sampler function, data as a list
 #' specifying the fitting options to use, and additional arguments to pass

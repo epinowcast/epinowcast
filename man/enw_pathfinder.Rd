@@ -17,7 +17,7 @@ enw_pathfinder(
 \code{\link[=enw_expectation]{enw_expectation()}}, \code{\link[=enw_obs]{enw_obs()}}, etc.) and as required for use the
 \code{model} being used.}
 
-\item{model}{A \code{cmdstanr} model object as loaded by \code{\link[=enw_model]{enw_model()}} or as
+\item{model}{A model object as loaded by \code{\link[=enw_model]{enw_model()}} or as
 supplied by the user.}
 
 \item{diagnostics}{Logical, defaults to \code{TRUE}. Should fitting diagnostics

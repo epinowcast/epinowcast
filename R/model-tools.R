@@ -347,7 +347,7 @@ write_stan_files_no_profile <- function(stan_file, include_paths = NULL,
 #' [enw_expectation()], [enw_obs()], etc.) and as required for use the
 #' `model` being used.
 #'
-#' @param model A `cmdstanr` model object as loaded by [enw_model()] or as
+#' @param model A model object as loaded by [enw_model()] or as
 #' supplied by the user.
 #'
 #' @param init A list of initial values or a function to generate initial
@@ -363,9 +363,9 @@ write_stan_files_no_profile <- function(stan_file, include_paths = NULL,
 #' @param diagnostics Logical, defaults to `TRUE`. Should fitting diagnostics
 #' be returned as a `data.frame`.
 #'
-#' @param ... Additional parameters passed to the `sample` method of `cmdstanr`.
+#' @param ... Additional parameters passed to the `sample` method of `model`.
 #'
-#' @return A `data.frame` containing the `cmdstanr` fit, the input data, the
+#' @return A `data.frame` containing the fit, the input data, the
 #' fitting arguments, and optionally summary diagnostics.
 #'
 #' @family modeltools
@@ -582,12 +582,13 @@ enw_pathfinder <- function(data, model = epinowcast::enw_model(),
 #' `"cmdstanr"` (the default) or `"stanli"`. The experimental `"stanli"`
 #' backend uses [stanli](https://github.com/seantalts/stanli), which needs
 #' neither CmdStan nor a C++ toolchain. It only supports [enw_sample()] with
-#' `init_method = "prior"`. The `threads`, `profile`, `stanc_options`,
-#' `cpp_options`, and `...` arguments do not apply to it.
+#' `init_method = "prior"`. The `threads`, `profile`, `target_dir`,
+#' `stanc_options`, `cpp_options`, and `...` arguments do not apply to it.
 #'
 #' @param ... Additional arguments passed to [cmdstanr::cmdstan_model()].
 #'
-#' @return A `cmdstanr` model.
+#' @return A model object from the chosen backend, or the path to the Stan file
+#' if `compile = FALSE`.
 #'
 #' @family modeltools
 #' @importFrom cli cli_alert_info

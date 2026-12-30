@@ -35,7 +35,7 @@ check_stanli <- function() {
   if (!requireNamespace("stanli", quietly = TRUE) ||
     utils::packageVersion("stanli") < "0.45.0") {
     cli::cli_abort(c(
-      "{.pkg stanli} 0.45.0 or later is required but not installed.",
+      "{.pkg stanli} 0.45.0 or later is required.",
       i = paste0(
         '{.code install.packages("stanli", ',
         'repos = c("https://seantalts.r-universe.dev", getOption("repos")))}'
