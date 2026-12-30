@@ -14,6 +14,7 @@ enw_model(
   stanc_options = list(),
   cpp_options = list(),
   verbose = TRUE,
+  backend = c("cmdstanr", "stanli"),
   ...
 )
 }
@@ -55,10 +56,18 @@ argument replaces \code{stan_threads}.}
 \item{verbose}{Logical, defaults to \code{TRUE}. Should verbose
 messages be shown.}
 
+\item{backend}{Character string, the software used to fit the model. One of
+\code{"cmdstanr"} (the default) or \code{"stanli"}. The experimental \code{"stanli"}
+backend uses \href{https://github.com/seantalts/stanli}{stanli}, which needs
+neither CmdStan nor a C++ toolchain. It only supports \code{\link[=enw_sample]{enw_sample()}} with
+\code{init_method = "prior"}. The \code{threads}, \code{profile}, \code{target_dir},
+\code{stanc_options}, \code{cpp_options}, and \code{...} arguments do not apply to it.}
+
 \item{...}{Additional arguments passed to \code{\link[cmdstanr:cmdstan_model]{cmdstanr::cmdstan_model()}}.}
 }
 \value{
-A \code{cmdstanr} model.
+A model object from the chosen backend, or the path to the Stan file
+if \code{compile = FALSE}.
 }
 \description{
 Load and compile the nowcasting model
@@ -66,6 +75,8 @@ Load and compile the nowcasting model
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
 mod <- enw_model()
+# Fit without a C++ toolchain
+mod <- enw_model(backend = "stanli")
 \dontshow{\}) # examplesIf}
 }
 \seealso{

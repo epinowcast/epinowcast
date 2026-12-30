@@ -88,3 +88,19 @@ test_that("enw_stan_to_r() global exposure flag functionality", {
 
   unlink(temp_stan_file_path)
 })
+
+test_that("enw_stan_to_r() returns the model path when not compiling", {
+  skip_on_cran()
+  path <- file.path(tempdir(), "test_no_compile.stan")
+  writeLines(stan_function_code, path)
+  for (global in c(TRUE, FALSE)) {
+    expect_type(
+      enw_stan_to_r(
+        files = "test_no_compile.stan", include = tempdir(),
+        global = global, compile = FALSE, verbose = FALSE
+      ),
+      "character"
+    )
+  }
+  unlink(path)
+})

@@ -62,8 +62,8 @@ and may reduce computation time when fitting models with very sparse
 design matrices (90\% or more zeros).}
 
 \item{...}{Additional arguments to pass to the fitting function being used
-by \code{\link[=epinowcast]{epinowcast()}}. By default this will be \code{\link[=enw_sample]{enw_sample()}} and so \code{cmdstanr}
-options should be used.}
+by \code{\link[=epinowcast]{epinowcast()}}. By default this will be \code{\link[=enw_sample]{enw_sample()}} and so options
+for the \code{sample} method of the model should be used.}
 }
 \value{
 A list containing the specified sampler function, data as a list

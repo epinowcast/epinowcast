@@ -347,7 +347,7 @@ write_stan_files_no_profile <- function(stan_file, include_paths = NULL,
 #' [enw_expectation()], [enw_obs()], etc.) and as required for use the
 #' `model` being used.
 #'
-#' @param model A `cmdstanr` model object as loaded by [enw_model()] or as
+#' @param model A model object as loaded by [enw_model()] or as
 #' supplied by the user.
 #'
 #' @param init A list of initial values or a function to generate initial
@@ -363,9 +363,9 @@ write_stan_files_no_profile <- function(stan_file, include_paths = NULL,
 #' @param diagnostics Logical, defaults to `TRUE`. Should fitting diagnostics
 #' be returned as a `data.frame`.
 #'
-#' @param ... Additional parameters passed to the `sample` method of `cmdstanr`.
+#' @param ... Additional parameters passed to the `sample` method of `model`.
 #'
-#' @return A `data.frame` containing the `cmdstanr` fit, the input data, the
+#' @return A `data.frame` containing the fit, the input data, the
 #' fitting arguments, and optionally summary diagnostics.
 #'
 #' @family modeltools
@@ -400,7 +400,9 @@ enw_sample <- function(data, model = epinowcast::enw_model(),
   )
 
   cli::cli_alert_info("Fitting the model using NUTS")
+  start_time <- proc.time()[["elapsed"]]
   fit <- model$sample(data = data, init = updated_inits$init, ...)
+  elapsed <- proc.time()[["elapsed"]] - start_time
 
   out <- data.table(
     fit = list(fit),
@@ -411,7 +413,7 @@ enw_sample <- function(data, model = epinowcast::enw_model(),
 
   if (diagnostics) {
     fit <- out$fit[[1]]
-    diag <- fit$sampler_diagnostics(format = "df")
+    diag <- fit$sampler_diagnostics(format = "draws_df")
     diagnostics <- data.table(
       samples = nrow(diag),
       max_rhat = round(max(
@@ -429,7 +431,12 @@ enw_sample <- function(data, model = epinowcast::enw_model(),
     diagnostics[, per_at_max_treedepth := no_at_max_treedepth / nrow(diag)]
     out <- cbind(out, diagnostics)
 
-    timing <- round(fit$time()$total, 1)
+    timing <- fit$time()$total
+    if (is.na(timing)) {
+      # stanli reports times by chain but no overall time
+      timing <- elapsed
+    }
+    timing <- round(timing, 1)
     out[, run_time := timing]
   }
   out[]
@@ -474,8 +481,9 @@ update_inits <- function(data, model, init,
 #' For more information on the pathfinder algorithm see the
 #' [CmdStan documentation](https://mc-stan.org/cmdstanr/reference/model-method-pathfinder.html). # nolint
 #'
-#' Note that the `threads_per_chain` argument is renamed to `num_threads` to
-#' match the `CmdStanModel$pathfinder()` method.
+#' Note that the `threads_per_chain` argument is renamed to `threads` (or
+#' `num_threads` before `cmdstanr` 1.0.0) to match the
+#' `CmdStanModel$pathfinder()` method.
 #'
 #' This fitting method is faster but more approximate than the NUTS sampler
 #' used in [enw_sample()] and as such is recommended for use in exploratory
@@ -505,11 +513,20 @@ enw_pathfinder <- function(data, model = epinowcast::enw_model(),
                            diagnostics = TRUE, init = NULL, ...) {
   if (is.null(model[["pathfinder"]])) {
     cli::cli_abort(
-      "`pathfinder` algorithm unavailable. Requires CmdStan >=2.34."
+      paste(
+        "`pathfinder` algorithm unavailable. Requires CmdStan >=2.34 and the",
+        "{.val cmdstanr} backend."
+      )
     )
   }
   dot_args <- list(...)
-  dot_args$num_threads <- dot_args$threads_per_chain
+  if (!is.null(dot_args$threads_per_chain)) {
+    # cmdstanr 1.0.0 renamed `num_threads` to `threads`
+    threads_arg <- intersect(
+      c("threads", "num_threads"), names(formals(model$pathfinder))
+    )[1]
+    dot_args[[threads_arg]] <- dot_args$threads_per_chain
+  }
   dot_args$threads_per_chain <- NULL
   dot_args$init <- init
   fit <- do.call(model$pathfinder, c(list(data), dot_args))
@@ -561,9 +578,17 @@ enw_pathfinder <- function(data, model = epinowcast::enw_model(),
 #' for [cmdstanr::cmdstan_model()] for further details. Note that the `threads`
 #' argument replaces `stan_threads`.
 #'
+#' @param backend Character string, the software used to fit the model. One of
+#' `"cmdstanr"` (the default) or `"stanli"`. The experimental `"stanli"`
+#' backend uses [stanli](https://github.com/seantalts/stanli), which needs
+#' neither CmdStan nor a C++ toolchain. It only supports [enw_sample()] with
+#' `init_method = "prior"`. The `threads`, `profile`, `target_dir`,
+#' `stanc_options`, `cpp_options`, and `...` arguments do not apply to it.
+#'
 #' @param ... Additional arguments passed to [cmdstanr::cmdstan_model()].
 #'
-#' @return A `cmdstanr` model.
+#' @return A model object from the chosen backend, or the path to the Stan file
+#' if `compile = FALSE`.
 #'
 #' @family modeltools
 #' @importFrom cli cli_alert_info
@@ -571,6 +596,8 @@ enw_pathfinder <- function(data, model = epinowcast::enw_model(),
 #' @inheritParams write_stan_files_no_profile
 #' @examplesIf interactive()
 #' mod <- enw_model()
+#' # Fit without a C++ toolchain
+#' mod <- enw_model(backend = "stanli")
 enw_model <- function(model = system.file(
                         "stan", "epinowcast.stan",
                         package = "epinowcast"
@@ -579,11 +606,27 @@ enw_model <- function(model = system.file(
                       compile = TRUE, threads = TRUE, profile = FALSE,
                       target_dir = epinowcast::enw_get_cache(),
                       stanc_options = list(),
-                      cpp_options = list(), verbose = TRUE, ...) {
-  check_cmdstanr()
+                      cpp_options = list(), verbose = TRUE,
+                      backend = c("cmdstanr", "stanli"), ...) {
+  backend <- rlang::arg_match(backend)
+  if (backend == "cmdstanr") {
+    check_cmdstanr()
+  } else {
+    check_stanli()
+  }
   if (verbose) {
     cli::cli_alert_info("Using model {model}.")
     cli::cli_alert_info("Include is {toString(include)}.")
+  }
+
+  if (backend == "stanli") {
+    if (compile) {
+      model <- stanli::cstan_model(
+        paste(readLines(model, warn = FALSE), collapse = "\n"),
+        include_paths = include
+      )
+    }
+    return(model)
   }
 
   if (!profile) {
@@ -641,7 +684,7 @@ enw_model <- function(model = system.file(
 #'
 #' @inheritParams enw_model
 #' @return An object of class `CmdStanModel` with functions from the model
-#' exposed for use in R.
+#' exposed for use in R, or the path to the Stan file if `compile = FALSE`.
 #'
 #' @family modeltools
 #' @importFrom cli cli_abort cli_warn
@@ -698,11 +741,11 @@ enw_stan_to_r <- function(
     model = function_file,
     include = include,
     verbose = verbose,
-    compile_standalone = TRUE,
     ...
   )
-  if (isTRUE(global)) {
-    mod$expose_functions(global = TRUE)
+  # With `compile = FALSE` this is a file path with nothing to expose
+  if (inherits(mod, "CmdStanModel")) {
+    mod$expose_functions(global = isTRUE(global))
   }
   mod
 }

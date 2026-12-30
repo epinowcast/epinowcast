@@ -194,18 +194,18 @@ enw_reference <- function(
     priors <- enw_priors_as_data_list(priors)
     fn <- function() {
       init <- list(
-        refp_mean_int = numeric(0),
+        refp_mean_int_c = numeric(0),
         refp_sd_int = numeric(0),
         refp_mean_beta = numeric(0),
         refp_sd_beta = numeric(0),
         refp_mean_beta_sd = numeric(0),
         refp_sd_beta_sd = numeric(0),
-        refnp_int = numeric(0),
+        refnp_int_c = numeric(0),
         refnp_beta = numeric(0),
         refnp_beta_sd = numeric(0)
       )
       if (data$model_refp > 0) {
-        init$refp_mean_int <- array(rnorm(
+        init$refp_mean_int_c <- array(rnorm(
           1, priors$refp_mean_int_p[1], priors$refp_mean_int_p[2] / 10
         ))
       }
@@ -214,7 +214,7 @@ enw_reference <- function(
           rnorm(1, priors$refp_sd_int_p[1], priors$refp_sd_int_p[2] / 10)
         ))
       }
-      init$refp_mean <- rep(init$refp_mean_int, data$refp_fnrow)
+      init$refp_mean <- rep(init$refp_mean_int_c, data$refp_fnrow)
       init$refp_sd <- rep(init$refp_sd_int, data$refp_fnrow)
       if (data$refp_fncol > 0) {
         init$refp_mean_beta <- array(
@@ -251,7 +251,7 @@ enw_reference <- function(
       ))
       if (data$model_refnp > 0) {
         if (data$refnp_fintercept > 0) {
-          init$refnp_int <- array(rnorm(
+          init$refnp_int_c <- array(rnorm(
             1, priors$refnp_int_p[1], priors$refnp_int_p[2] / 10
           ))
         }
@@ -834,7 +834,7 @@ enw_expectation <- function(r = ~ 0 + (1 | day:.group), generation_time = 1,
           ),
           nrow = data$expr_gt_n, ncol = data$g
         ),
-        expr_r_int = numeric(0),
+        expr_r_int_c = numeric(0),
         expl_beta = numeric(0),
         expl_beta_sd = numeric(0)
       )
@@ -848,7 +848,7 @@ enw_expectation <- function(r = ~ 0 + (1 | day:.group), generation_time = 1,
         )))
       }
       if (data$expr_fintercept > 0) {
-        init$expr_r_int <- array(rnorm(
+        init$expr_r_int_c <- array(rnorm(
           1, priors$expr_r_int_p[1], priors$expr_r_int_p[2] * 0.1
         ))
       }
@@ -1011,12 +1011,12 @@ enw_missing <- function(formula = ~1, data) {
     priors <- enw_priors_as_data_list(priors)
     fn <- function() {
       init <- list(
-        miss_int = numeric(0),
+        miss_int_c = numeric(0),
         miss_beta = numeric(0),
         miss_beta_sd = numeric(0)
       )
       if (data$model_miss) {
-        init$miss_int <- array(
+        init$miss_int_c <- array(
           rnorm(1, priors$miss_int_p[1], priors$miss_int_p[2])
         )
         if (data$miss_fncol > 0) {
@@ -1263,8 +1263,8 @@ enw_obs <- function(family = c("negbin", "negbin1d", "poisson"),
 #' design matrices (90% or more zeros).
 #'
 #' @param ... Additional arguments to pass to the fitting function being used
-#' by [epinowcast()]. By default this will be [enw_sample()] and so `cmdstanr`
-#' options should be used.
+#' by [epinowcast()]. By default this will be [enw_sample()] and so options
+#' for the `sample` method of the model should be used.
 #'
 #' @return A list containing the specified sampler function, data as a list
 #' specifying the fitting options to use, and additional arguments to pass

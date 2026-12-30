@@ -57,9 +57,9 @@ test_that("enw_reference supports parametric models", {
   expect_named(
     inits,
     c(
-      "refp_mean_int", "refp_sd_int", "refp_mean_beta",
+      "refp_mean_int_c", "refp_sd_int", "refp_mean_beta",
       "refp_sd_beta", "refp_mean_beta_sd", "refp_sd_beta_sd",
-      "refnp_int", "refnp_beta", "refnp_beta_sd",
+      "refnp_int_c", "refnp_beta", "refnp_beta_sd",
       "refp_mean", "refp_sd",
       "refp_arima_pacf", "refp_arima_theta", "refp_arima_sigma",
       "refp_arima_sd_sigma", "refp_arima_z",
@@ -69,12 +69,12 @@ test_that("enw_reference supports parametric models", {
     )
   )
   c(
-    "refp_mean_int", "ref_p_sd_int", "refp_mean_beta",
+    "refp_mean_int_c", "ref_p_sd_int", "refp_mean_beta",
     "refp_sd_beta", "refp_mean_beta_sd", "refp_sd_beta_sd",
     "refp_mean", "refp_sd"
   )
   zero_length <- c(
-    "refnp_int", "refnp_beta", "refnp_beta_sd",
+    "refnp_int_c", "refnp_beta", "refnp_beta_sd",
     "refp_arima_pacf", "refp_arima_theta",
     "refp_gp_rho", "refp_gp_alpha", "refp_gp_sd_alpha",
     "refnp_arima_pacf", "refnp_arima_theta", "refnp_arima_sigma",
@@ -160,7 +160,7 @@ test_that("enw_reference supports non-parametric models", {
   # refnp_beta_sd. With only fixed effects (delay) and an ARIMA
   # term, refnp_rncol = 0 so refnp_beta_sd is empty.
   zero_length <- c(
-    "refp_mean_int", "refp_sd_int", "refp_mean_beta",
+    "refp_mean_int_c", "refp_sd_int", "refp_mean_beta",
     "refp_sd_beta", "refp_mean_beta_sd", "refp_sd_beta_sd",
     "refp_mean", "refp_sd", "refnp_beta_sd",
     "refp_arima_pacf", "refp_arima_theta", "refp_arima_sigma",
@@ -201,7 +201,7 @@ test_that("Parametric and non-parametric models can be jointly specified", {
   inits <- ref$inits(ref$data, ref$priors)()
   zero_length <- c(
     "refp_mean_beta", "refp_sd_beta", "refp_mean_beta_sd", "refp_sd_beta_sd",
-    "refnp_int",
+    "refnp_int_c",
     "refp_arima_pacf", "refp_arima_theta", "refp_arima_sigma",
     "refp_arima_sd_sigma", "refnp_arima_pacf", "refnp_arima_theta",
     "refnp_arima_sigma",

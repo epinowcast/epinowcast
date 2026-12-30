@@ -1,6 +1,6 @@
 Package: epinowcast
 Title: A Bayesian Framework for Real-Time Infectious Disease Surveillance
-Version: 0.8.0
+Version: 0.8.0.1000
 Authors@R:
   c(person(given = "Sam Abbott",
            role = c("aut", "cre"),
@@ -141,6 +141,7 @@ Suggests:
     RcppEigen,
     rmarkdown,
     spelling,
+    stanli (>= 0.45.0),
     testthat (>= 3.1.9),
     usethis,
     vdiffr,
@@ -148,7 +149,8 @@ Suggests:
 VignetteBuilder:
     knitr
 Additional_repositories:
-    https://stan-dev.r-universe.dev
+    https://stan-dev.r-universe.dev,
+    https://seantalts.r-universe.dev
 Config/Needs/website:
     r-lib/pkgdown,
     epinowcast/enwtheme

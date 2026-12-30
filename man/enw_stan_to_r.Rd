@@ -34,7 +34,7 @@ messages be shown.}
 }
 \value{
 An object of class \code{CmdStanModel} with functions from the model
-exposed for use in R.
+exposed for use in R, or the path to the Stan file if \code{compile = FALSE}.
 }
 \description{
 This function facilitates the exposure of Stan functions from

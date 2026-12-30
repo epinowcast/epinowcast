@@ -71,6 +71,17 @@ cmdstanr::install_cmdstan()
 *Note: You can speed up CmdStan installation using the `cores` argument.
 If you are installing a particular version of `epinowcast`, you may also need to install a past version of CmdStan, which you can do with the `version` argument.*
 
+Models can also be fitted without CmdStan or a C++ toolchain, using the experimental [`stanli`](https://github.com/seantalts/stanli) backend.
+Install it and then pass `model = enw_model(backend = "stanli")` to `epinowcast()`.
+Only NUTS is supported.
+
+```{r, eval=FALSE}
+install.packages(
+  "stanli",
+  repos = c("https://seantalts.r-universe.dev", getOption("repos"))
+)
+```
+
 </details>
 
 <details><summary>Alternative: Docker</summary>
