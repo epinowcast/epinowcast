@@ -23,4 +23,11 @@ test_that("enw_pathfinder() keeps a thread argument passed directly", {
     model = model, diagnostics = FALSE, threads = 4
   )
   expect_identical(out$fit[[1]], 4)
+
+  old <- list(pathfinder = function(data, init, num_threads = NULL) num_threads)
+  out <- enw_pathfinder(
+    list(),
+    model = old, diagnostics = FALSE, num_threads = 4
+  )
+  expect_identical(out$fit[[1]], 4)
 })
