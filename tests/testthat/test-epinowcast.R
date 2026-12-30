@@ -259,7 +259,8 @@ test_that("epinowcast() reproduces HMC results when fit using Pathfinder on a
 
   posterior <- as.data.table(nowcast$fit[[1]]$summary())
   regression_posterior <- as.data.table(regression_nowcast$fit[[1]]$summary())
-  expect_identical(
+  # The order of the sampler variables depends on the cmdstanr version
+  expect_setequal(
     posterior$variable,
     c("lp_approx__", "path__", regression_posterior$variable)
   )
