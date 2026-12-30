@@ -648,7 +648,7 @@ enw_model <- function(model = system.file(
 #'
 #' @inheritParams enw_model
 #' @return An object of class `CmdStanModel` with functions from the model
-#' exposed for use in R.
+#' exposed for use in R, or the path to the Stan file if `compile = FALSE`.
 #'
 #' @family modeltools
 #' @importFrom cli cli_abort cli_warn

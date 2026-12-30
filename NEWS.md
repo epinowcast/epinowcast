@@ -3,7 +3,11 @@
 ## Package
 
 - `enw_stan_to_r()` now works with `cmdstanr` 1.0.0, which dropped the `compile_standalone` argument it relied on.
+  With `compile = FALSE` it now returns the path to the Stan file, and no longer errors when `global = TRUE`.
+  See #958 by @seabbs.
 - `enw_pathfinder()` no longer gives a deprecation warning with `cmdstanr` 1.0.0, which renamed `num_threads` to `threads`.
+  A `num_threads` argument passed directly is no longer dropped.
+  See #958 by @seabbs.
 
 # epinowcast 0.8.0
 
